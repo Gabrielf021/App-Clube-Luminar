@@ -648,13 +648,16 @@ fieldset.f{border:0;margin:0 0 14px;padding:0}
 .lx-f textarea:focus{outline:3px solid var(--gold);outline-offset:1px}
 .lx-f button{width:48px;height:48px;border-radius:16px;border:0;background:var(--gold);color:var(--navy);display:grid;place-items:center;cursor:pointer;flex:none}
 .lx-f button:disabled{opacity:.5}
+.lx-src{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,.12);font-size:12px}
+.lx-src span{width:100%;color:#aeb8d4;font-weight:600}
+.lx-src a{color:#ffe27a;background:rgba(245,197,24,.12);border-radius:99px;padding:3px 10px;text-decoration:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lx-note{position:relative;text-align:center;font-size:11px;color:#8d97b4;margin:0 0 4px}
 </style>
 <button class="lx-fab" id="lxFab" type="button" aria-label="Abrir a Lactea, a IA do clube"><svg width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true"><ellipse cx="16" cy="16" rx="13" ry="5.5" transform="rotate(-25 16 16)" stroke="#F5C518" stroke-width="1.8"/><ellipse cx="16" cy="16" rx="8" ry="3" transform="rotate(-25 16 16)" stroke="#c9d2ea" stroke-width="1.4" opacity=".8"/><circle cx="16" cy="16" r="3" fill="#fff"/><circle cx="6" cy="8" r="1" fill="#fff"/><circle cx="26" cy="25" r="1" fill="#fff"/><circle cx="25" cy="7" r=".8" fill="#F5C518"/></svg></button>
 <div class="lx" id="lx" hidden role="dialog" aria-modal="true" aria-labelledby="lxT">
   <header class="lx-h">
     <span class="lx-logo"><svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true"><ellipse cx="16" cy="16" rx="13" ry="5.5" transform="rotate(-25 16 16)" stroke="#F5C518" stroke-width="1.8"/><ellipse cx="16" cy="16" rx="8" ry="3" transform="rotate(-25 16 16)" stroke="#c9d2ea" stroke-width="1.4" opacity=".8"/><circle cx="16" cy="16" r="3" fill="#fff"/></svg></span>
-    <div class="t"><h2 id="lxT">Lactea</h2><p>IA do Clube Luminar · conhece as planilhas do Campori</p></div>
+    <div class="t"><h2 id="lxT">Lactea</h2><p>IA do Clube Luminar</p></div>
     <button class="iconbtn" id="lxNew" type="button" aria-label="Nova conversa"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
     <button class="iconbtn" id="lxX" type="button" aria-label="Fechar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
   </header>
@@ -1171,7 +1174,7 @@ $("mForm").addEventListener("submit", async e => {
 });
 
 /* ---------- LACTEA (IA) ---------- */
-const LX_SUG = ["Quem ainda não pagou nada do Campori?", "Quanto falta arrecadar e qual a nossa situação?", "Qual é o próximo compromisso?", "Quem são os responsáveis por cada prova?", "Quais barracas têm pendência e quem ainda está sem barraca?", "Quantas camisetas faltam pagar e de quais tamanhos?"];
+const LX_SUG = ["Quem ainda não pagou nada do Campori?", "Qual é o próximo compromisso?", "Como funciona a prova P4 e como treinar?", "O que cada classe precisa recitar na P1?", "Quais os requisitos da especialidade de Nós e Amarras?", "Quais barracas têm pendência e quem está sem barraca?", "Vai fazer calor em Barretos em janeiro?"];
 let lxMsgs = []; try { lxMsgs = JSON.parse(store.get("luminar_lactea") || "[]"); } catch (e) { lxMsgs = []; }
 let lxBusy = false;
 function lxMd(t){
@@ -1182,13 +1185,14 @@ function lxMd(t){
     else { if (ul) { h += "</ul>"; ul = false; } if (l.trim()) h += `<p>${l.replace(/^#+\s*/, "")}</p>`; } });
   return h + (ul ? "</ul>" : "");
 }
+function lxSrc(f){ if (!f || !f.length) return ""; return `<div class="lx-src"><span>Pesquisado no Google:</span>${f.map(x => /^https?:\/\//.test(x.url) ? `<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.titulo)}</a>` : "").join("")}</div>`; }
 function lxDraw(pending){
   const B = $("lxBody");
   if (!lxMsgs.length && !pending) {
-    B.innerHTML = `<div class="lx-hello"><span class="lx-logo" style="margin:0 auto;width:64px;height:64px;border-radius:20px"><svg width="40" height="40" viewBox="0 0 32 32" fill="none"><ellipse cx="16" cy="16" rx="13" ry="5.5" transform="rotate(-25 16 16)" stroke="#F5C518" stroke-width="1.8"/><ellipse cx="16" cy="16" rx="8" ry="3" transform="rotate(-25 16 16)" stroke="#c9d2ea" stroke-width="1.4" opacity=".8"/><circle cx="16" cy="16" r="3" fill="#fff"/></svg></span><b>Oi! Eu sou a Lactea.</b><p>Conheço os pagamentos, camisetas, barracas, provas e o cronograma do Campori. Pergunte o que precisar.</p><div class="lx-sug">${LX_SUG.map(s => `<button type="button">${esc(s)}</button>`).join("")}</div></div>`;
+    B.innerHTML = `<div class="lx-hello"><span class="lx-logo" style="margin:0 auto;width:64px;height:64px;border-radius:20px"><svg width="40" height="40" viewBox="0 0 32 32" fill="none"><ellipse cx="16" cy="16" rx="13" ry="5.5" transform="rotate(-25 16 16)" stroke="#F5C518" stroke-width="1.8"/><ellipse cx="16" cy="16" rx="8" ry="3" transform="rotate(-25 16 16)" stroke="#c9d2ea" stroke-width="1.4" opacity=".8"/><circle cx="16" cy="16" r="3" fill="#fff"/></svg></span><b>Oi! Eu sou a Lactea.</b><p>Conheço o clube, as planilhas do Campori e o manual das provas, e posso pesquisar no Google (com o Desbrava7 para especialidades e classes). Pergunte o que precisar.</p><div class="lx-sug">${LX_SUG.map(s => `<button type="button">${esc(s)}</button>`).join("")}</div></div>`;
     return;
   }
-  B.innerHTML = lxMsgs.map(m => `<div class="msg ${m.role === "user" ? "u" : "a"}${m.err ? " err" : ""}">${m.role === "user" ? esc(m.texto).replace(/\n/g, "<br>") : lxMd(m.texto)}</div>`).join("") + (pending ? '<div class="msg a"><span class="dots" aria-label="Lactea está pensando"><i></i><i></i><i></i></span></div>' : "");
+  B.innerHTML = lxMsgs.map(m => `<div class="msg ${m.role === "user" ? "u" : "a"}${m.err ? " err" : ""}">${m.role === "user" ? esc(m.texto).replace(/\n/g, "<br>") : lxMd(m.texto) + lxSrc(m.fontes)}</div>`).join("") + (pending ? '<div class="msg a"><span class="dots" aria-label="Lactea está pensando"><i></i><i></i><i></i></span></div>' : "");
   B.scrollTop = B.scrollHeight;
 }
 function lxSave(){ store.set("luminar_lactea", JSON.stringify(lxMsgs.slice(-30))); }
@@ -1199,7 +1203,7 @@ async function lxSend(texto){
   try {
     const hist = lxMsgs.filter(m => !m.err).slice(-12).map(m => ({ role: m.role, texto: m.texto }));
     const j = await api("lactea", { mensagens: hist }, true);
-    lxMsgs.push({ role: "model", texto: j.resposta });
+    lxMsgs.push({ role: "model", texto: j.resposta, fontes: j.fontes || [] });
   } catch (err) { if (err.code !== "pin") lxMsgs.push({ role: "model", texto: err.message, err: true }); }
   finally { lxBusy = false; $("lxGo").disabled = false; lxSave(); lxDraw(false); }
 }
