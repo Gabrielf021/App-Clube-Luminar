@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Luminar DSA</title>
+<meta name="description" content="Pagamentos, camisetas e provas do Campori DSA — Clube de Desbravadores Luminar">
+<meta name="theme-color" content="#0B1638">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Luminar DSA">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0B1638;--paper:#fff;--ink:#141a2b;--muted:#5a6275;--line:#d5dceb;--soft:#eef2fa;
+  --gold:#F5C518;--navy:#0B1638;--ok:#1f7a45;--okbg:#e3f4ea;--no:#9a3a12;--nobg:#fdeee6;--err:#b3261e;
+  --safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);
+  --nav-h:64px;
+}
+@media (prefers-color-scheme:dark){:root{--bg:#070d22;--paper:#121a33;--ink:#eef1f8;--muted:#a7b0c6;--line:#2a3456;--soft:#1d2747;--ok:#5fd194;--okbg:#16382a;--no:#ffb08a;--nobg:#3a2218;--err:#ff8a80}}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg)}
+body{color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow-x:hidden;-webkit-text-size-adjust:100%}
+h1,h2,h3{font-family:Montserrat,system-ui,sans-serif;margin:0}
+button,input,select{font:inherit}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* topo */
+.top{position:sticky;top:0;z-index:20;background:var(--navy);padding:calc(var(--safe-t) + 12px) 16px 12px;display:flex;align-items:center;gap:12px;color:#fff}
+.top img{width:44px;height:44px;border-radius:12px;border:2px solid var(--gold);object-fit:cover;flex:none}
+.top .t{flex:1}
+.top h1{font-size:19px;line-height:1.15;font-weight:800}
+.top p{margin:1px 0 0;font-size:12px;color:#c9d2ea}
+.iconbtn{width:44px;height:44px;border-radius:12px;border:0;background:rgba(255,255,255,.1);color:#fff;display:grid;place-items:center;cursor:pointer;flex:none}
+.iconbtn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.iconbtn.spin svg{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.wrap{max-width:600px;margin:0 auto;padding:16px 16px calc(var(--nav-h) + var(--safe-b) + 28px)}
+
+/* navegação inferior */
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--navy);border-top:1px solid rgba(255,255,255,.08);padding:6px 8px calc(var(--safe-b) + 6px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.nav button{border:0;background:transparent;color:#aeb8d4;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:52px;border-radius:12px;font:600 11px Inter,sans-serif;cursor:pointer;padding:4px 0}
+.nav button svg{width:24px;height:24px}
+.nav button[aria-selected=true]{color:var(--gold);background:rgba(245,197,24,.1)}
+.nav button:focus-visible{outline:3px solid var(--gold);outline-offset:-2px}
+@media (min-width:700px){.nav{max-width:600px;margin:0 auto;border-radius:18px 18px 0 0}}
+
+/* elementos comuns */
+.card{background:var(--paper);border-radius:18px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.22);margin-bottom:14px}
+.card h2{font-size:16px;margin-bottom:12px}
+.muted{color:var(--muted)}
+.f{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.f label,.f legend{font-size:14px;font-weight:600;padding:0}
+.f small{color:var(--muted);font-size:13px}
+.f input,.f select{font-size:16px;min-height:48px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);width:100%;-webkit-appearance:none;appearance:none}
+.f select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 18px) 21px,calc(100% - 13px) 21px;background-size:5px 5px;background-repeat:no-repeat;padding-right:34px}
+.f input[type=date]{min-height:48px;display:block}
+.f input:focus,.f select:focus{outline:3px solid var(--gold);outline-offset:1px;border-color:var(--navy)}
+fieldset.f{border:0;margin:0 0 14px;padding:0}
+.btn{width:100%;min-height:54px;border:0;border-radius:14px;background:var(--gold);color:var(--navy);font:800 17px Montserrat,sans-serif;cursor:pointer}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn:focus-visible{outline:3px solid var(--navy);outline-offset:2px}
+.btn.ghost{background:transparent;border:1.5px solid var(--err);color:var(--err);font:700 15px Inter,sans-serif;min-height:48px;margin-top:10px}
+.linkb{background:none;border:0;color:inherit;font:700 14px Inter,sans-serif;text-decoration:underline;cursor:pointer;min-height:44px;padding:0 4px}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg label{flex:1 0 58px;position:relative}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg span{display:grid;place-items:center;min-height:48px;border-radius:12px;border:1.5px solid var(--line);font:800 15px Montserrat,sans-serif;cursor:pointer;padding:0 8px;text-align:center}
+.seg input:checked+span{background:var(--navy);color:var(--gold);border-color:var(--navy)}
+@media (prefers-color-scheme:dark){.seg input:checked+span{background:var(--gold);color:var(--navy);border-color:var(--gold)}}
+.seg input:focus-visible+span{outline:3px solid var(--gold);outline-offset:1px}
+.empty{color:#c9d2ea;font-size:14px;padding:8px 2px}
+.track{height:12px;border-radius:99px;background:var(--soft);overflow:hidden}
+.track i{display:block;height:100%;background:var(--gold);width:0;transition:width .6s ease}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--nav-h) + var(--safe-b) + 14px);z-index:50;max-width:min(560px,calc(100% - 32px));background:#141a2b;color:#fff;border-radius:14px;padding:12px 14px;font-size:14px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.35);display:flex;align-items:center;gap:12px}
+.toast.err{background:#7a1c16}
+.toast button{background:var(--gold);color:var(--navy);border:0;border-radius:10px;font:800 13px Montserrat,sans-serif;padding:0 12px;min-height:36px;cursor:pointer;flex:none}
+.skel{height:14px;border-radius:7px;background:linear-gradient(90deg,var(--soft),var(--line),var(--soft));background-size:200% 100%;animation:sk 1.2s infinite}
+@keyframes sk{to{background-position:-200% 0}}
+</style>
+</head>
+<body>
+
+<!-- PIN -->
+<style>
+.gate{position:fixed;inset:0;z-index:100;background:var(--navy);display:flex;align-items:center;justify-content:center;padding:calc(var(--safe-t) + 24px) 24px calc(var(--safe-b) + 24px)}
+.gate .box{width:100%;max-width:360px;text-align:center;color:#fff}
+.gate img{width:96px;height:96px;border-radius:24px;border:3px solid var(--gold);object-fit:cover;margin-bottom:16px}
+.gate h1{font-size:24px;margin-bottom:6px}
+.gate p{color:#c9d2ea;font-size:14px;margin:0 0 20px}
+.gate input{width:100%;min-height:56px;border-radius:14px;border:2px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font:800 26px Montserrat,sans-serif;text-align:center;letter-spacing:10px;margin-bottom:12px}
+.gate input:focus{outline:3px solid var(--gold);outline-offset:1px}
+.gate .msg{min-height:22px;color:#ffb4ab;font-size:14px;font-weight:600;margin-top:10px}
+</style>
+<div class="gate" id="gate" hidden>
+  <form class="box" id="gateForm" novalidate>
+    <img src="logo.jpg" alt="Logotipo do Clube Luminar" width="96" height="96">
+    <h1>Luminar DSA</h1>
+    <p id="gateTxt">Digite o PIN da diretoria para entrar.</p>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" aria-label="PIN" maxlength="12">
+    <button class="btn" id="gateGo" type="submit">Entrar</button>
+    <div class="msg" id="gateMsg" role="alert"></div>
+  </form>
+</div>
+
+<header class="top">
+  <img src="logo.jpg" alt="" width="44" height="44">
+  <div class="t"><h1 id="title">Pagamentos</h1><p>Clube Luminar · Campori DSA</p></div>
+  <button class="iconbtn" id="refresh" aria-label="Atualizar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
+  <button class="iconbtn" id="logout" aria-label="Sair e trocar PIN"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></button>
+</header>
+
+<main class="wrap">
+
+<!-- ===== LANÇAR ===== -->
+<style>
+.receipt{position:relative;margin-bottom:24px}
+.receipt::after{content:"";position:absolute;left:0;right:0;bottom:-10px;height:12px;background:radial-gradient(circle at 8px 0,transparent 7px,var(--paper) 7.5px) 0 0/16px 12px repeat-x}
+.amount{border-bottom:2px dashed var(--line);padding-bottom:14px;margin-bottom:16px}
+.amount label{font-size:13px;font-weight:600;color:var(--muted)}
+.amount .row{display:flex;align-items:baseline;gap:8px}
+.amount .cur{font:800 24px Montserrat,sans-serif;color:var(--muted)}
+.amount input{font:900 clamp(38px,12vw,52px)/1 Montserrat,sans-serif;border:0;background:transparent;color:var(--ink);width:100%;padding:4px 0;outline:none;border-radius:0}
+.amount input:focus{box-shadow:0 3px 0 var(--gold)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.chip{display:inline-flex;align-items:center;gap:4px;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:4px 4px 4px 12px;font-size:14px;max-width:100%}
+.chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip button{border:0;background:transparent;color:var(--muted);font-size:20px;width:36px;height:36px;border-radius:999px;cursor:pointer;flex:none}
+.split{font-size:13px;color:var(--muted)}
+.editbar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--gold);color:var(--navy);border-radius:12px;padding:6px 12px;margin-bottom:14px;font-weight:700;font-size:14px}
+.recent h2{color:#fff;font-size:16px;margin:6px 0 10px}
+.recent ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.recent li.it{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:10px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;color:#fff}
+.recent .n{font-weight:600;font-size:14px;overflow-wrap:anywhere}
+.recent .v{font:800 15px Montserrat,sans-serif;color:var(--gold);white-space:nowrap;text-align:right}
+.recent .d{font-size:12px;color:#c9d2ea;grid-column:1/-1}
+.recent .fix{grid-column:1/-1;justify-self:start;background:none;border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:99px;font:600 13px Inter,sans-serif;padding:0 14px;min-height:36px;margin-top:6px;cursor:pointer}
+</style>
+<section id="v-lancar" class="view">
+  <form class="card receipt" id="lForm" novalidate>
+    <div class="editbar" id="lEdit" hidden><span id="lEditTxt">Corrigindo lançamento</span><button type="button" class="linkb" id="lCancel">Cancelar</button></div>
+    <div class="amount">
+      <label for="lValor">Valor do pagamento</label>
+      <div class="row"><span class="cur">R$</span><input id="lValor" inputmode="decimal" autocomplete="off" placeholder="0,00" enterkeyhint="next"></div>
+    </div>
+    <div class="f"><label for="lData">Data do Pix</label><input id="lData" type="date"></div>
+    <div class="f"><label for="lQuem">Quem pagou <span class="muted" style="font-weight:500">(opcional)</span></label><input id="lQuem" autocomplete="off" placeholder="Ex.: Maria (mãe)" enterkeyhint="next"></div>
+    <div class="f">
+      <label for="lInsc">Para quem (inscrito)</label>
+      <select id="lInsc" disabled><option value="">Carregando…</option></select>
+      <div class="chips" id="lChips"></div>
+      <div class="split" id="lSplit"></div>
+    </div>
+    <div class="f"><label for="lObs">Observação <span class="muted" style="font-weight:500">(opcional)</span></label><input id="lObs" autocomplete="off" placeholder="Ex.: parcela de dezembro" enterkeyhint="done"></div>
+    <button class="btn" id="lGo" type="submit" disabled>Lançar na planilha</button>
+    <button class="btn ghost" id="lDel" type="button" hidden>Excluir este lançamento</button>
+  </form>
+  <section class="recent" aria-labelledby="lRecT">
+    <h2 id="lRecT">Últimos lançamentos</h2>
+    <ul id="lList"><li><div class="skel"></div></li></ul>
+  </section>
+</section>
+
+<!-- ===== PAINEL ===== -->
+<style>
+.hero small{font-size:13px;font-weight:600;color:var(--muted)}
+.hero .big{font:900 clamp(32px,10vw,46px)/1.05 Montserrat,sans-serif;white-space:nowrap}
+.hero .of{font-size:14px;color:var(--muted);margin:2px 0 12px}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.kpi{background:var(--soft);border-radius:12px;padding:10px 12px}
+.kpi b{display:block;font:800 clamp(16px,4.6vw,19px) Montserrat,sans-serif;white-space:nowrap}
+.kpi span{font-size:12px;color:var(--muted);font-weight:600}
+.cmp{display:flex;flex-direction:column;gap:14px}
+.cmp .l{display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:600;margin-bottom:6px}
+.cmp .l span:last-child{white-space:nowrap;color:var(--muted);font-weight:500;font-size:13px}
+.stack{display:flex;height:16px;border-radius:99px;overflow:hidden;background:var(--soft)}
+.stack i{display:block;height:100%}
+.legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;margin-top:12px;font-size:13px}
+.legend div{display:flex;align-items:center;gap:8px}
+.legend .dot{width:12px;height:12px;border-radius:4px;flex:none}
+.legend b{margin-left:auto}
+.months{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;align-items:end;height:150px}
+.months .col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px}
+.months .bar{width:100%;max-width:22px;border-radius:5px 5px 0 0;background:var(--navy);min-height:2px}
+@media (prefers-color-scheme:dark){.months .bar{background:var(--gold)}}
+.months .m{font-size:11px;color:var(--muted)}
+.note{font-size:13px;color:var(--muted);margin:10px 0 0}
+.owe{list-style:none;margin:0;padding:0}
+.owe li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;font-size:14px;padding:9px 0;border-bottom:1px solid var(--line)}
+.owe li:last-child{border-bottom:0}
+.owe small{display:block;color:var(--muted);font-size:12px}
+.owe b{white-space:nowrap}
+</style>
+<section id="v-painel" class="view" hidden>
+  <div class="card hero">
+    <small>Já arrecadado</small>
+    <div class="big" id="pPago">–</div>
+    <div class="of" id="pMeta">&nbsp;</div>
+    <div class="track"><i id="pBar"></i></div>
+    <div class="kpis">
+      <div class="kpi"><b id="pFalta">–</b><span>falta arrecadar</span></div>
+      <div class="kpi"><b id="pPct">–</b><span>da meta</span></div>
+      <div class="kpi"><b id="pQuit">–</b><span>quitados</span></div>
+      <div class="kpi"><b id="pInsc">–</b><span>inscrição paga</span></div>
+    </div>
+  </div>
+  <div class="card"><h2>Diretoria x Desbravadores</h2><div class="cmp" id="pCmp"></div></div>
+  <div class="card"><h2>Situação das pessoas</h2><div class="stack" id="pStack"></div><div class="legend" id="pLeg"></div></div>
+  <div class="card"><h2>Entradas por mês</h2><div class="months" id="pMonths"></div><p class="note" id="pBest"></p></div>
+  <div class="card"><h2>Quem ainda não pagou nada</h2><ul class="owe" id="pOwe"></ul><button type="button" class="linkb muted" id="pMore" hidden></button></div>
+</section>
+
+<!-- ===== CAMISETAS ===== -->
+<style>
+.nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.num b{display:block;font:900 clamp(34px,11vw,46px)/1 Montserrat,sans-serif}
+.num span{font-size:13px;font-weight:600;color:var(--muted)}
+.num.ok b{color:var(--ok)}.num.no b{color:var(--no)}
+.sizes{display:grid;grid-template-columns:repeat(auto-fit,minmax(62px,1fr));gap:8px;margin-top:14px;padding-top:14px;border-top:2px dashed var(--line)}
+.sz{background:var(--soft);border-radius:10px;padding:8px;text-align:center}
+.sz b{display:block;font:800 20px Montserrat,sans-serif}
+.sz span{font-size:12px;color:var(--muted);font-weight:600}
+.filters{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin:4px 0 10px;scrollbar-width:none}
+.filters::-webkit-scrollbar{display:none}
+.filters button{flex:none;min-height:40px;padding:0 14px;border-radius:99px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#fff;font:600 14px Inter,sans-serif;cursor:pointer}
+.filters button[aria-pressed=true]{background:#fff;color:var(--navy);border-color:#fff}
+.search{width:100%;min-height:48px;border-radius:12px;border:1.5px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font-size:16px;padding:10px 12px;-webkit-appearance:none}
+.search::placeholder{color:#c9d2ea}
+.search:focus{outline:3px solid var(--gold);outline-offset:1px}
+.people{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.people button{width:100%;display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:12px;text-align:left;background:var(--paper);color:var(--ink);border:0;border-radius:14px;padding:10px 12px;cursor:pointer}
+.people button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.tag{width:44px;height:44px;border-radius:10px;background:var(--navy);color:var(--gold);display:grid;place-items:center;font:800 14px Montserrat,sans-serif}
+.tag.empty{background:var(--soft);color:var(--muted)}
+.pn{display:block;font-weight:600;font-size:15px;line-height:1.3}
+.pc{display:block;font-size:12px;color:var(--muted)}
+.pill{font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px;white-space:nowrap}
+.pill.ok{background:var(--okbg);color:var(--ok)}.pill.no{background:var(--nobg);color:var(--no)}
+.addp{margin-top:12px;width:100%;min-height:48px;border-radius:14px;border:1.5px dashed rgba(255,255,255,.35);background:transparent;color:#fff;font:700 15px Inter,sans-serif;cursor:pointer}
+/* folha inferior */
+.sheet-bg{position:fixed;inset:0;z-index:60;background:rgba(5,9,25,.55);display:flex;align-items:flex-end;justify-content:center}
+.sheet{width:100%;max-width:600px;max-height:92vh;overflow-y:auto;background:var(--paper);border-radius:22px 22px 0 0;padding:10px 18px calc(var(--safe-b) + 18px);animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.grab{width:44px;height:5px;border-radius:99px;background:var(--line);margin:0 auto 12px}
+.sheet h3{font-size:18px;margin-bottom:2px}
+.sheet .sub{font-size:13px;color:var(--muted);margin:0 0 14px}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+</style>
+<section id="v-camisetas" class="view" hidden>
+  <div class="card">
+    <div class="nums">
+      <div class="num ok"><b id="cOk">–</b><span>pagaram</span></div>
+      <div class="num no"><b id="cNo">–</b><span>pendentes</span></div>
+    </div>
+    <div class="track"><i id="cBar"></i></div>
+    <p class="note" id="cPct"></p>
+    <div class="sizes" id="cSizes"></div>
+    <p class="note">Tamanhos de quem já pagou, para o pedido.</p>
+  </div>
+  <div class="filters" role="group" aria-label="Status">
+    <button data-cs="all" aria-pressed="true">Todos</button>
+    <button data-cs="PAGO" aria-pressed="false">Pagos</button>
+    <button data-cs="PENDENTE" aria-pressed="false">Pendentes</button>
+    <button data-cc="DIRETORIA" aria-pressed="false">Diretoria</button>
+    <button data-cc="DESBRAVADOR" aria-pressed="false">Desbravadores</button>
+  </div>
+  <input class="search" id="cQ" type="search" placeholder="Buscar nome…" aria-label="Buscar nome" enterkeyhint="search">
+  <ul class="people" id="cList"><li><div class="skel"></div></li></ul>
+  <button class="addp" id="cAdd" type="button">+ Pessoa nova</button>
+</section>
+
+<div class="sheet-bg" id="cSheetBg" hidden>
+  <form class="sheet" id="cForm" role="dialog" aria-modal="true" aria-labelledby="cName" novalidate>
+    <div class="grab"></div>
+    <h3 id="cName">Camiseta</h3>
+    <p class="sub" id="cSub"></p>
+    <div id="cNewFields" hidden>
+      <div class="f"><label for="cNewName">Nome completo</label><input id="cNewName" autocomplete="off"></div>
+      <div class="f"><label for="cNewCat">Categoria</label><select id="cNewCat"><option value="DESBRAVADOR">Desbravador</option><option value="DIRETORIA">Diretoria</option></select></div>
+    </div>
+    <fieldset class="f"><legend>Tamanho</legend><div class="seg" id="cSizesIn"></div></fieldset>
+    <fieldset class="f"><legend>Status</legend><div class="seg">
+      <label><input type="radio" name="cst" value="PAGO"><span>Pago</span></label>
+      <label><input type="radio" name="cst" value="PENDENTE"><span>Pendente</span></label>
+    </div></fieldset>
+    <div class="row2">
+      <div class="f"><label for="cValor">Valor (R$)</label><input id="cValor" inputmode="decimal" autocomplete="off"></div>
+      <div class="f"><label for="cObs">Observação</label><input id="cObs" autocomplete="off" placeholder="Ex.: DOAÇÃO"></div>
+    </div>
+    <button class="btn" id="cGo" type="submit">Salvar</button>
+    <button class="linkb muted" id="cClose" type="button" style="width:100%;margin-top:6px">Fechar</button>
+  </form>
+</div>
+
+<!-- ===== PROVAS ===== -->
+<style>
+.pvs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
+.pv{display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px;align-items:start}
+.pv .code{width:52px;height:52px;border-radius:12px;background:var(--navy);color:var(--gold);display:grid;place-items:center;font:900 18px Montserrat,sans-serif}
+@media (prefers-color-scheme:dark){.pv .code{background:var(--gold);color:var(--navy)}}
+.pv b{display:block;font-size:15px;line-height:1.3}
+.pv small{display:block;color:var(--muted);font-size:13px;margin:2px 0 6px}
+.who{display:flex;flex-wrap:wrap;gap:6px}
+.who span{background:#fff6d6;color:#5c4500;border:1px solid #e8c64a;border-radius:99px;padding:2px 10px;font-size:13px;font-weight:600}
+@media (prefers-color-scheme:dark){.who span{background:#3a3012;color:#ffe27a;border-color:#6b5a1a}}
+.doors{list-style:none;margin:0;padding:0}
+.doors li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.doors li:last-child{border-bottom:0}
+.doors b{text-align:right}
+.coord{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.coord div{background:var(--soft);border-radius:12px;padding:10px 12px}
+.coord span{display:block;font-size:12px;color:var(--muted);font-weight:600}
+.ens{display:flex;flex-wrap:wrap;gap:8px}
+.ens span{background:var(--soft);border-radius:10px;padding:6px 12px;font-weight:700;font-size:14px}
+.ens span.past{opacity:.5;text-decoration:line-through}
+</style>
+<section id="v-provas" class="view" hidden>
+  <div class="card"><h2>Responsáveis pelas provas</h2>
+    <ul class="pvs">
+      <li class="pv"><span class="code">P1</span><div><b>Sempre no Alvo</b><small>Versos por classe e tiro ao alvo · 8 min</small><div class="who"><span>Emilly Andrade</span><span>Jackeline</span></div></div></li>
+      <li class="pv"><span class="code">P2</span><div><b>Sempre Rumo ao Alto</b><small>Escalada · 1 de cada classe + 1 da diretoria · 4 min</small><div class="who"><span>Luigge</span><span>Jhordan</span></div></div></li>
+      <li class="pv"><span class="code">P3</span><div><b>Labirinto das Classes</b><small>Rastejo, 6 esferas e estilingue · 5 min</small><div class="who"><span>Antônio Gabriel</span><span>Yasmin Cavalcante</span></div></div></li>
+      <li class="pv"><span class="code">P4</span><div><b>Sempre Usando a Armadura</b><small>RUD, insígnias, grua e tanque · 12 min</small><div class="who"><span>Bianca Dourado</span><span>Maria Eduarda</span></div></div></li>
+      <li class="pv"><span class="code">P5</span><div><b>Aguardando a Volta do Fiel e Verdadeiro</b><small>Perguntas das classes, foguete e nós às cegas · 12 min</small><div class="who"><span>Wesley Azevedo</span><span>Adalzira</span></div></div></li>
+      <li class="pv"><span class="code">P6</span><div><b>Desbrava Cross</b><small>5 obstáculos · 18 participantes · 10 min</small><div class="who"><span>Todo o clube</span></div></div></li>
+    </ul>
+  </div>
+  <div class="card"><h2>Desafio das Portas <span class="muted" style="font:600 13px Inter,sans-serif">· vale 2 · treinar as 6</span></h2>
+    <ul class="doors">
+      <li><span>Cavalo com amarras</span><b>Biller</b></li>
+      <li><span>Nós e amarras</span><b>Biller</b></li>
+      <li><span>Primeiros socorros</span><b>Cláudio</b></li>
+      <li><span>Hasteamento de bandeira</span><b>Jady Aparecida</b></li>
+      <li><span>Vestindo o desbravador</span><b>Bianca e Maria Eduarda</b></li>
+      <li><span>Arrumando a mochila</span><b>Thaliane</b></li>
+    </ul>
+  </div>
+  <div class="card"><h2>Coordenação</h2>
+    <div class="coord"><div><span>Execução no Campori</span><b>Gabriela e Esther</b></div><div><span>Ensaios</span><b>Joctan e Gabriel</b></div></div>
+    <p class="note">Troféu: participar de no mínimo 5 das 8 atividades.</p>
+  </div>
+  <div class="card"><h2>Ensaios das provas</h2>
+    <div class="ens" id="ens"><span data-d="2026-12-04">Sex 04/12</span><span data-d="2026-12-06">Dom 06/12</span><span data-d="2026-12-11">Sex 11/12</span><span data-d="2026-12-18">Sex 18/12</span></div>
+    <p class="note">Saída para o Campori: segunda, 11/01, às 22h30 (carregar o caminhão às 19h30).</p>
+  </div>
+</section>
+
+</main>
+
+<nav class="nav" role="tablist" aria-label="Seções">
+  <button role="tab" data-v="lancar" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M7 15h4"/></svg>Lançar</button>
+  <button role="tab" data-v="painel" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg>Painel</button>
+  <button role="tab" data-v="camisetas" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M8 3l-5 3 2 5 3-1v11h8V10l3 1 2-5-5-3c-.5 1.7-2 3-4 3s-3.5-1.3-4-3z"/></svg>Camisetas</button>
+  <button role="tab" data-v="provas" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3"/><path d="M7 5H4v2a3 3 0 0 0 3 3"/></svg>Provas</button>
+</nav>
+
+<div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn" hidden>Desfazer</button></div>
+
+<script src="config.js"></script>
+<script>
+{
+/* ---------- base ---------- */
+const API = (window.LUMINAR_API_URL || "").trim();
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store = { get(k){try{return localStorage.getItem(k)}catch(e){return null}}, set(k,v){try{localStorage.setItem(k,v)}catch(e){}}, del(k){try{localStorage.removeItem(k)}catch(e){}} };
+const today = () => { const d = new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
+const money = s => { const n = parseFloat(String(s ?? "").replace(/R\$|\s/g,"").replace(/\.(?=\d{3}(\D|$))/g,"").replace(",",".")); return isFinite(n) ? Math.round(n*100)/100 : NaN; };
+const num = s => { const n = money(String(s ?? "").replace("%","")); return isFinite(n) ? n : 0; };
+const brl = n => n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+let PIN = store.get("luminar_pin") || "";
+
+class ApiError extends Error { constructor(m, code){ super(m); this.code = code; } }
+async function api(action, data, post){
+  if (!API || API.indexOf("http") !== 0) throw new ApiError("O app ainda não foi ligado ao Apps Script. Edite o arquivo config.js.", "config");
+  let res;
+  try {
+    if (post) {
+      res = await fetch(API, { method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body: JSON.stringify(Object.assign({ action, pin: PIN }, data || {})) });
+    } else {
+      res = await fetch(API + "?" + new URLSearchParams(Object.assign({ action, pin: PIN }, data || {})));
+    }
+  } catch (e) { throw new ApiError("Sem conexão. Verifique a internet e tente de novo.", "net"); }
+  let j; try { j = await res.json(); } catch (e) { throw new ApiError("Resposta inesperada do Apps Script. Confira a implantação.", "bad"); }
+  if (!j.ok) { if (j.code === "pin") showGate("PIN incorreto ou alterado. Digite de novo."); throw new ApiError(j.error || "Erro.", j.code); }
+  return j;
+}
+
+let toastTimer;
+function toast(msg, err, undo){
+  const t = $("toast"); $("toastTxt").textContent = msg; t.className = "toast" + (err ? " err" : ""); t.hidden = false;
+  const b = $("toastBtn"); b.hidden = !undo; b.onclick = undo ? async () => { t.hidden = true; await undo(); } : null;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, undo ? 9000 : 4000);
+}
+
+/* ---------- PIN ---------- */
+function showGate(msg){ $("gate").hidden = false; $("gateMsg").textContent = msg || ""; setTimeout(() => $("pin").focus(), 50); }
+$("gateForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const v = $("pin").value.trim(); if (!v) return;
+  const b = $("gateGo"); b.disabled = true; b.textContent = "Entrando…"; $("gateMsg").textContent = "";
+  PIN = v;
+  try { await api("ping"); store.set("luminar_pin", v); $("gate").hidden = true; $("pin").value = ""; boot(); }
+  catch (err) { PIN = ""; $("gateMsg").textContent = err.message; }
+  finally { b.disabled = false; b.textContent = "Entrar"; }
+});
+$("logout").addEventListener("click", () => { store.del("luminar_pin"); PIN = ""; showGate("Digite o PIN para entrar de novo."); });
+
+/* ---------- navegação ---------- */
+const TITLES = { lancar:"Pagamentos", painel:"Painel do Campori", camisetas:"Camisetas", provas:"Provas DSA" };
+let view = "lancar";
+const loaded = {};
+function go(v){
+  view = v;
+  document.querySelectorAll(".nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.v === v));
+  document.querySelectorAll(".view").forEach(s => s.hidden = s.id !== "v-" + v);
+  $("title").textContent = TITLES[v];
+  window.scrollTo(0, 0);
+  if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v);
+  if (!loaded[v]) refresh();
+}
+document.querySelectorAll(".nav button").forEach(b => b.addEventListener("click", () => go(b.dataset.v)));
+async function refresh(){
+  const r = $("refresh"); r.classList.add("spin");
+  try {
+    if (view === "lancar") await loadLanc();
+    else if (view === "painel") await loadPainel();
+    else if (view === "camisetas") await loadCam();
+    loaded[view] = true;
+  } catch (err) { if (err.code !== "pin") toast(err.message, true); }
+  finally { r.classList.remove("spin"); }
+}
+$("refresh").addEventListener("click", refresh);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && PIN) { Object.keys(loaded).forEach(k => delete loaded[k]); refresh(); } });
+
+/* ---------- LANÇAR ---------- */
+let inscritos = [], picked = [], lancs = [], editRow = null;
+$("lData").value = today();
+function renderChips(){
+  $("lChips").innerHTML = picked.map((n,i) => `<span class="chip"><span>${esc(n)}</span><button type="button" data-i="${i}" aria-label="Remover ${esc(n)}">×</button></span>`).join("");
+  const v = money($("lValor").value);
+  $("lSplit").textContent = picked.length > 1 && isFinite(v) ? `Dividido: ${brl(Math.round(v/picked.length*100)/100)} para cada um (${picked.length} linhas).` : "";
+  $("lGo").disabled = !picked.length;
+}
+async function loadLanc(){
+  const j = await api("pagamentos");
+  inscritos = j.inscritos || []; lancs = j.lancamentos || [];
+  const s = $("lInsc"); s.disabled = false;
+  s.innerHTML = '<option value="">Escolha o inscrito…</option>' + inscritos.map(n => `<option>${esc(n)}</option>`).join("");
+  $("lList").innerHTML = lancs.length ? lancs.slice(0,10).map(r => `<li class="it"><span class="n">${esc(r.para || "—")}</span><span class="v">${esc(r.valor)}</span><span class="d">${esc(r.data)}${r.quem ? " · pago por " + esc(r.quem) : ""}${r.obs ? " · " + esc(r.obs) : ""}</span><button type="button" class="fix" data-row="${r.row}">Corrigir ou excluir</button></li>`).join("") : '<li class="empty">Nenhum lançamento ainda.</li>';
+  renderChips();
+}
+$("lInsc").addEventListener("change", e => { const n = e.target.value; if (n && !(editRow && picked.length) && !picked.includes(n)) picked.push(n); else if (n && editRow) picked = [n]; e.target.value = ""; renderChips(); });
+$("lChips").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; picked.splice(+b.dataset.i, 1); renderChips(); });
+$("lValor").addEventListener("input", renderChips);
+const toISO = t => { const m = String(t||"").match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? `${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}` : today(); };
+function startEdit(row){
+  const r = lancs.find(x => x.row === row); if (!r) return;
+  editRow = row; $("lEdit").hidden = false; $("lEditTxt").textContent = "Corrigindo lançamento";
+  $("lValor").value = String(r.valor || "").replace(/R\$\s?/, ""); $("lData").value = toISO(r.data); $("lQuem").value = r.quem || ""; $("lObs").value = r.obs || "";
+  picked = r.para ? [r.para] : []; renderChips();
+  $("lGo").textContent = "Salvar correção"; const d = $("lDel"); d.hidden = false; d.dataset.armed = ""; d.textContent = "Excluir este lançamento";
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+function endEdit(){
+  editRow = null; $("lEdit").hidden = true; $("lDel").hidden = true; $("lGo").textContent = "Lançar na planilha";
+  picked = []; $("lValor").value = ""; $("lQuem").value = ""; $("lObs").value = ""; $("lData").value = today(); renderChips();
+}
+$("lList").addEventListener("click", e => { const b = e.target.closest("button.fix"); if (b) startEdit(+b.dataset.row); });
+$("lCancel").addEventListener("click", endEdit);
+$("lDel").addEventListener("click", async () => {
+  const b = $("lDel"); if (!editRow) return;
+  if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "Toque de novo para confirmar"; return; }
+  b.disabled = true;
+  try { await api("excluir", { rows: [editRow] }, true); endEdit(); toast("Lançamento excluído."); await loadLanc(); delete loaded.painel; }
+  catch (err) { toast(err.message, true); } finally { b.disabled = false; }
+});
+$("lForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const v = money($("lValor").value), d = $("lData").value;
+  if (!isFinite(v) || v <= 0) { toast("Digite um valor válido.", true); $("lValor").focus(); return; }
+  if (!d) { toast("Escolha a data.", true); return; }
+  if (!picked.length) { toast("Escolha o inscrito.", true); return; }
+  const b = $("lGo"); b.disabled = true; const lbl = b.textContent; b.textContent = editRow ? "Salvando…" : "Lançando…";
+  const base = { data: d, quem: $("lQuem").value.trim(), valor: v, obs: $("lObs").value.trim() };
+  try {
+    if (editRow) {
+      if (picked.length !== 1) throw new ApiError("Na correção, deixe só um inscrito.");
+      await api("editar", Object.assign({ row: editRow, inscrito: picked[0] }, base), true);
+      endEdit(); toast("Lançamento corrigido.");
+    } else {
+      const j = await api("lancar", Object.assign({ inscritos: picked }, base), true);
+      const who = picked.join(", "), rows = j.linhas;
+      endEdit();
+      toast(`Lançado ${brl(j.cada)} para ${who}.`, false, async () => {
+        try { await api("excluir", { rows }, true); toast("Lançamento desfeito."); await loadLanc(); } catch (err) { toast(err.message, true); }
+      });
+    }
+    delete loaded.painel; await loadLanc();
+  } catch (err) { toast(err.message, true); }
+  finally { b.disabled = !picked.length; if (b.textContent.endsWith("…")) b.textContent = editRow ? "Salvar correção" : "Lançar na planilha"; }
+});
+
+/* ---------- PAINEL ---------- */
+const COLS = { "Quitado":"#1f7a45", "Em andamento":"#F5C518", "Só iniciou":"#e08a2e", "Sem pagamento":"#b3261e", "Isento":"#8a93a8" };
+let owe = [], oweAll = false;
+async function loadPainel(){
+  const j = await api("painel");
+  const meta = num(j.meta), pago = num(j.pago), falta = num(j.falta), pct = meta ? pago / meta * 100 : 0;
+  $("pPago").textContent = brl(pago); $("pMeta").textContent = "de " + brl(meta) + " (meta total)";
+  $("pBar").style.width = Math.min(100, pct) + "%";
+  $("pFalta").textContent = brl(falta); $("pPct").textContent = pct.toLocaleString("pt-BR",{maximumFractionDigits:1}) + "%";
+  $("pQuit").textContent = j.quitados || "–";
+  const ins = (j.situacao || []).find(x => x.nome === "Inscrição paga"); $("pInsc").textContent = ins ? ins.total : "–";
+  $("pCmp").innerHTML = (j.grupos || []).map(g => { const p = num(g.pago), t = p + num(g.falta), w = t ? p / t * 100 : 0;
+    return `<div><div class="l"><span>${esc(g.nome)}</span><span>${brl(p)} de ${brl(t)}</span></div><div class="track"><i style="width:${w.toFixed(1)}%"></i></div></div>`; }).join("");
+  const st = (j.situacao || []).filter(x => COLS[x.nome]).map(x => ({ n: x.nome, t: num(x.total) }));
+  const tot = st.reduce((a,b) => a + b.t, 0) || 1;
+  $("pStack").innerHTML = st.map(x => `<i style="width:${(x.t/tot*100).toFixed(2)}%;background:${COLS[x.n]}"></i>`).join("");
+  $("pLeg").innerHTML = st.map(x => `<div><span class="dot" style="background:${COLS[x.n]}"></span>${esc(x.n)}<b>${x.t}</b></div>`).join("");
+  const ms = (j.meses || []).map(x => ({ m: x.mes, v: num(x.total) })); const mx = Math.max(1, ...ms.map(x => x.v));
+  $("pMonths").innerHTML = ms.map(x => `<div class="col" title="${esc(x.m)}: ${brl(x.v)}"><div class="bar" style="height:${(x.v/mx*100).toFixed(1)}%"></div><span class="m">${esc(String(x.m).slice(0,1))}</span></div>`).join("");
+  const best = ms.reduce((a,b) => b.v > a.v ? b : a, { v: 0 });
+  $("pBest").textContent = best.v ? `Melhor mês: ${best.m}, com ${brl(best.v)}.` : "";
+  owe = j.semPagamento || []; drawOwe();
+}
+function drawOwe(){
+  const L = oweAll ? owe : owe.slice(0, 8);
+  $("pOwe").innerHTML = L.length ? L.map(x => `<li><span>${esc(x.nome)}<small>${esc(x.categoria)}${x.unidade ? " · " + esc(x.unidade) : ""}</small></span><b>${esc(x.falta || "")}</b></li>`).join("") : "<li><span>Todo mundo já começou a pagar.</span></li>";
+  const m = $("pMore"); m.hidden = owe.length <= 8; m.textContent = oweAll ? "Mostrar menos" : `Ver todos (${owe.length})`;
+}
+$("pMore").addEventListener("click", () => { oweAll = !oweAll; drawOwe(); });
+
+/* ---------- CAMISETAS ---------- */
+const SIZES = ["P","M","G","GG","XG","XGG","Plus size"];
+let cam = [], cS = "all", cC = "all", cSel = null;
+$("cSizesIn").innerHTML = SIZES.map(s => `<label><input type="radio" name="csz" value="${s}"><span>${s === "Plus size" ? "Plus" : s}</span></label>`).join("");
+async function loadCam(){ const j = await api("camisetas"); cam = (j.pessoas || []).sort((a,b) => a.nome.localeCompare(b.nome, "pt-BR")); renderCam(); }
+function renderCam(){
+  const ok = cam.filter(r => r.status === "PAGO");
+  $("cOk").textContent = ok.length; $("cNo").textContent = cam.length - ok.length;
+  const p = cam.length ? Math.round(ok.length / cam.length * 100) : 0;
+  $("cBar").style.width = p + "%"; $("cPct").textContent = `${p}% de ${cam.length} pessoas`;
+  const cnt = {}; ok.forEach(r => { const k = SIZES.find(s => s.toLowerCase() === r.tamanho.toLowerCase()) || (r.tamanho || "?"); cnt[k] = (cnt[k] || 0) + 1; });
+  const order = [...SIZES, ...Object.keys(cnt).filter(k => !SIZES.includes(k) && k !== "?"), "?"].filter(k => cnt[k]);
+  $("cSizes").innerHTML = order.map(k => `<div class="sz"><b>${cnt[k]}</b><span>${k === "?" ? "sem tam." : esc(k === "Plus size" ? "Plus" : k)}</span></div>`).join("");
+  const q = $("cQ").value.trim().toLowerCase();
+  const L = cam.filter(r => (cS === "all" || r.status === cS) && (cC === "all" || r.categoria === cC) && (!q || r.nome.toLowerCase().includes(q)));
+  $("cList").innerHTML = L.length ? L.map(r => `<li><button type="button" data-k="${r.categoria}:${r.row}"><span class="tag${r.tamanho ? "" : " empty"}">${r.tamanho ? esc(r.tamanho === "Plus size" ? "Plus" : r.tamanho) : "?"}</span><span><span class="pn">${esc(r.nome)}</span><span class="pc">${r.categoria === "DIRETORIA" ? "Diretoria" : "Desbravador"}${r.valor ? " · " + esc(r.valor) : ""}${r.obs ? " · " + esc(r.obs) : ""}</span></span><span class="pill ${r.status === "PAGO" ? "ok" : "no"}">${r.status === "PAGO" ? "Pago" : "Pendente"}</span></button></li>`).join("") : '<li class="empty">Ninguém com esse filtro.</li>';
+}
+document.querySelectorAll("[data-cs]").forEach(b => b.addEventListener("click", () => { cS = b.dataset.cs; document.querySelectorAll("[data-cs]").forEach(x => x.setAttribute("aria-pressed", x === b)); renderCam(); }));
+document.querySelectorAll("[data-cc]").forEach(b => b.addEventListener("click", () => { cC = cC === b.dataset.cc ? "all" : b.dataset.cc; document.querySelectorAll("[data-cc]").forEach(x => x.setAttribute("aria-pressed", x.dataset.cc === cC)); renderCam(); }));
+$("cQ").addEventListener("input", renderCam);
+function openSheet(r){
+  cSel = r;
+  $("cNewFields").hidden = !!r; $("cName").textContent = r ? r.nome : "Pessoa nova";
+  $("cSub").textContent = r ? (r.categoria === "DIRETORIA" ? "Diretoria" : "Desbravador") : "Será adicionada na próxima linha livre da tabela.";
+  document.querySelectorAll("input[name=csz]").forEach(i => i.checked = !!r && i.value.toLowerCase() === r.tamanho.toLowerCase());
+  document.querySelectorAll("input[name=cst]").forEach(i => i.checked = i.value === "PAGO");
+  $("cValor").value = r && r.valor ? String(r.valor).replace(/R\$\s?/, "") : "80,00";
+  $("cObs").value = r ? r.obs : ""; $("cNewName").value = "";
+  $("cSheetBg").hidden = false; document.body.style.overflow = "hidden";
+  setTimeout(() => (r ? document.querySelector("input[name=csz]") : $("cNewName")).focus({ preventScroll: true }), 60);
+}
+function closeSheet(){ $("cSheetBg").hidden = true; document.body.style.overflow = ""; }
+$("cList").addEventListener("click", e => { const b = e.target.closest("button[data-k]"); if (!b) return; const [c, row] = b.dataset.k.split(":"); openSheet(cam.find(x => x.categoria === c && x.row == row)); });
+$("cAdd").addEventListener("click", () => openSheet(null));
+$("cClose").addEventListener("click", closeSheet);
+$("cSheetBg").addEventListener("click", e => { if (e.target === $("cSheetBg")) closeSheet(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("cSheetBg").hidden) closeSheet(); });
+document.addEventListener("change", e => { if (e.target.name === "csz" && e.target.checked) $("cValor").value = e.target.value === "Plus size" ? "120,00" : ($("cValor").value === "120,00" ? "80,00" : ($("cValor").value || "80,00")); });
+$("cForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const tam = (document.querySelector("input[name=csz]:checked") || {}).value || "";
+  const st = (document.querySelector("input[name=cst]:checked") || {}).value || "PENDENTE";
+  const v = money($("cValor").value || "80");
+  if (!isFinite(v)) { toast("Valor inválido.", true); return; }
+  const payload = cSel ? { row: cSel.row, categoria: cSel.categoria, nome: cSel.nome } : { categoria: $("cNewCat").value, nome: $("cNewName").value.trim() };
+  if (!payload.nome) { toast("Digite o nome.", true); return; }
+  const b = $("cGo"); b.disabled = true; b.textContent = "Salvando…";
+  try { await api("camiseta", Object.assign(payload, { tamanho: tam, status: st, valor: v, obs: $("cObs").value.trim() }), true);
+    closeSheet(); toast(`${payload.nome}: ${st === "PAGO" ? "pago" : "pendente"}${tam ? " · " + tam : ""}.`); await loadCam(); }
+  catch (err) { toast(err.message, true); }
+  finally { b.disabled = false; b.textContent = "Salvar"; }
+});
+
+/* ---------- provas ---------- */
+document.querySelectorAll("#ens span").forEach(x => { if (x.dataset.d < today()) x.classList.add("past"); });
+
+/* ---------- início ---------- */
+function boot(){ const h = location.hash.slice(1); go(TITLES[h] ? h : "lancar"); }
+if (!API || API.indexOf("http") !== 0) { boot(); toast("Falta configurar a URL do Apps Script no config.js.", true); }
+else if (!PIN) showGate();
+else boot();
+}
+</script>
+</body>
+</html>
