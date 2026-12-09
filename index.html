@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Luminar DSA</title>
-<meta name="description" content="Contagem, pagamentos, camisetas, barracas e provas do Campori DSA — Clube de Desbravadores Luminar">
+<meta name="description" content="Contagem, pagamentos, camisetas, barracas, crachás e provas do Campori DSA — Clube de Desbravadores Luminar">
 <meta name="theme-color" content="#0B1638">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -80,7 +80,7 @@ fieldset.f{border:0;margin:0 0 14px;padding:0}
 .empty{color:#c9d2ea;font-size:14px;padding:8px 2px}
 .track{height:12px;border-radius:99px;background:var(--soft);overflow:hidden}
 .track i{display:block;height:100%;background:var(--gold);width:0;transition:width .6s ease}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--nav-h) + var(--safe-b) + 14px);z-index:50;max-width:min(560px,calc(100% - 32px));background:#141a2b;color:#fff;border-radius:14px;padding:12px 14px;font-size:14px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.35);display:flex;align-items:center;gap:12px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--nav-h) + var(--safe-b) + 14px);z-index:90;max-width:min(560px,calc(100% - 32px));background:#141a2b;color:#fff;border-radius:14px;padding:12px 14px;font-size:14px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.35);display:flex;align-items:center;gap:12px}
 .toast.err{background:#7a1c16}
 .toast button{background:var(--gold);color:var(--navy);border:0;border-radius:10px;font:800 13px Montserrat,sans-serif;padding:0 12px;min-height:36px;cursor:pointer;flex:none}
 .skel{height:14px;border-radius:7px;background:linear-gradient(90deg,var(--soft),var(--line),var(--soft));background-size:200% 100%;animation:sk 1.2s infinite}
@@ -146,6 +146,7 @@ fieldset.f{border:0;margin:0 0 14px;padding:0}
 .tile b{font:900 clamp(22px,7vw,28px)/1.1 Montserrat,sans-serif;white-space:nowrap}
 .tile em{font-style:normal;font-size:12px;color:var(--muted);margin-top:auto;line-height:1.3}
 .tile .track{height:8px;margin-top:4px;width:100%}
+.tile.wide{width:100%;min-height:0;margin-bottom:14px}.tile .wt{font:800 16px/1.3 Montserrat,sans-serif;white-space:normal}
 .tile.warn b{color:var(--no)}.tile.good b{color:var(--ok)}
 .tl{list-style:none;margin:0;padding:0;position:relative}
 .tl::before{content:"";position:absolute;left:51px;top:10px;bottom:10px;width:2px;background:var(--line)}
@@ -178,6 +179,7 @@ fieldset.f{border:0;margin:0 0 14px;padding:0}
     <button class="tile" type="button" data-go="camisetas" id="tCamT"><span>Camisetas pagas</span><b id="tCam">–</b><em id="tCamF">&nbsp;</em></button>
     <button class="tile" type="button" data-go="barracas" id="tBarT"><span>Sem barraca</span><b id="tBarr">–</b><em id="tBarF">&nbsp;</em></button>
   </div>
+  <button class="tile wide" type="button" data-go="provas"><span>Provas DSA</span><b class="wt">Responsáveis, portas e ensaios</b><em>Toque para abrir ›</em></button>
   <div class="card"><h2>Cronograma até o Campori</h2><ul class="tl" id="iTl"><li><div class="skel" style="grid-column:1/-1"></div></li></ul></div>
 </section>
 
@@ -435,6 +437,142 @@ fieldset.f{border:0;margin:0 0 14px;padding:0}
   </form>
 </div>
 
+<!-- ===== CRACHÁS ===== -->
+<style>
+.cstat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.cstat div{background:var(--soft);border-radius:12px;padding:8px 10px}
+.cstat b{display:block;font:800 19px Montserrat,sans-serif;white-space:nowrap}
+.cstat span{font-size:11px;color:var(--muted);font-weight:600}
+.offl{display:flex;flex-direction:column;gap:6px;margin-top:14px;padding-top:14px;border-top:2px dashed var(--line)}
+.offl .btn{min-height:48px;font-size:15px}
+.offl small{font-size:12px;color:var(--muted);text-align:center}
+.mlist{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.mlist button{width:100%;display:grid;grid-template-columns:48px minmax(0,1fr) auto;align-items:center;gap:12px;text-align:left;background:var(--paper);color:var(--ink);border:0;border-radius:14px;padding:8px 12px 8px 8px;cursor:pointer;font:inherit}
+.mlist button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.av{width:48px;height:48px;border-radius:12px;background:var(--navy);color:var(--gold);display:grid;place-items:center;font:800 15px Montserrat,sans-serif;overflow:hidden}
+.av img{width:100%;height:100%;object-fit:cover}
+.mlist .flags{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.mlist .flags i{font-style:normal;font-size:11px;font-weight:700;padding:3px 8px;border-radius:99px;background:var(--nobg);color:var(--no);white-space:nowrap}
+.mlist .flags i.ok{background:var(--okbg);color:var(--ok)}
+/* credencial em tela cheia */
+.cred-bg{position:fixed;inset:0;z-index:70;background:#0B1638;overflow-y:auto;padding:calc(var(--safe-t) + 10px) 14px calc(var(--safe-b) + 18px);display:flex;flex-direction:column;align-items:center}
+.cred-top{width:100%;max-width:420px;display:flex;align-items:center;gap:8px;color:#fff;margin-bottom:10px}
+.cred-top .ct{flex:1;text-align:center;font-size:13px;color:#c9d2ea;font-weight:600}
+.cred{width:100%;max-width:420px;background:#fff;color:#141a2b;border-radius:22px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.45);touch-action:pan-y}
+.cred-h{background:#0B1638;color:#fff;display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:4px solid #F5C518}
+.cred-h img{width:38px;height:38px;border-radius:10px;border:2px solid #F5C518;object-fit:cover}
+.cred-h b{display:block;font:800 13px/1.2 Montserrat,sans-serif;letter-spacing:.02em}
+.cred-h span{font-size:11px;color:#c9d2ea}
+.cred-b{padding:18px 18px 16px;text-align:center}
+.cred-ph{width:112px;height:112px;margin:0 auto 12px;border-radius:20px;border:3px solid #F5C518;overflow:hidden;background:#eef2fa;display:grid;place-items:center;font:900 34px Montserrat,sans-serif;color:#0B1638}
+.cred-ph img{width:100%;height:100%;object-fit:cover}
+.cred-n{font:800 clamp(18px,5.4vw,22px)/1.2 Montserrat,sans-serif;margin:0 0 6px;overflow-wrap:anywhere}
+.cred-c{display:inline-block;background:#F5C518;color:#0B1638;font:800 13px Montserrat,sans-serif;border-radius:99px;padding:4px 12px}
+.cred-i{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:14px 0 12px;text-align:left}
+.cred-i div{background:#eef2fa;border-radius:10px;padding:6px 8px}
+.cred-i span{display:block;font-size:10px;font-weight:700;color:#5a6275;text-transform:uppercase;letter-spacing:.04em}
+.cred-i b{font-size:13px;overflow-wrap:anywhere}
+.cred-qr{width:min(72vw,290px);aspect-ratio:1;margin:0 auto;background:#fff;display:grid;place-items:center;border-radius:12px;border:1px solid #d5dceb;padding:6px}
+.cred-qr svg,.cred-qr img{width:100%;height:100%;display:block;image-rendering:pixelated;object-fit:contain}
+.cred-qr.none{border:2px dashed #d5dceb;color:#5a6275;font-size:14px;font-weight:600;padding:20px}
+.cred-tip{font-size:12px;color:#5a6275;margin:10px 0 0}
+.cred-act{width:100%;max-width:420px;display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.cred-act .btn{min-height:50px;font-size:15px}
+.cred-act .btn.sec{background:rgba(255,255,255,.1);color:#fff}
+.cred-off{color:#ffd88a;font-size:12px;margin-top:10px;text-align:center}
+.mph{display:flex;align-items:center;gap:12px}
+.mph .av{width:72px;height:72px;border-radius:16px;flex:none}
+.fbtn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;white-space:nowrap;border-radius:12px;border:1.5px solid var(--line);background:var(--soft);color:var(--ink);font:700 14px Inter,sans-serif;cursor:pointer;position:relative;overflow:hidden}
+.fbtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.qrst{font-size:13px;color:var(--muted)}
+#mSheetBg{z-index:80}
+.qrst.ok{color:var(--ok);font-weight:600}.qrst.no{color:var(--no);font-weight:600}
+</style>
+<section id="v-crachas" class="view" hidden>
+  <div class="card">
+    <div class="cstat">
+      <div><b id="kFoto">–</b><span>com foto</span></div>
+      <div><b id="kQR">–</b><span>com QR Code</span></div>
+      <div><b id="kNasc">–</b><span>com nascimento</span></div>
+    </div>
+    <div class="offl">
+      <button class="btn" type="button" id="kSave">Salvar crachás no celular</button>
+      <small id="kSaved">Para abrir os crachás sem internet no Campori.</small>
+    </div>
+  </div>
+  <div class="filters" role="group" aria-label="Filtro">
+    <button data-kf="all" aria-pressed="true">Todos</button>
+    <button data-kf="Diretoria" aria-pressed="false">Diretoria</button>
+    <button data-kf="Desbravador" aria-pressed="false">Desbravadores</button>
+    <button data-kf="falta" aria-pressed="false">Faltando dados</button>
+  </div>
+  <input class="search" id="kQ" type="search" placeholder="Buscar nome…" aria-label="Buscar membro" enterkeyhint="search">
+  <ul class="mlist" id="kList"><li><div class="skel"></div></li></ul>
+  <button class="addp" id="kAdd" type="button">+ Membro novo</button>
+</section>
+
+<div class="cred-bg" id="credBg" hidden role="dialog" aria-modal="true" aria-labelledby="credN">
+  <div class="cred-top">
+    <button class="iconbtn" id="credPrev" aria-label="Anterior"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <span class="ct" id="credCt"></span>
+    <button class="iconbtn" id="credNext" aria-label="Próximo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></button>
+    <button class="iconbtn" id="credX" aria-label="Fechar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+  </div>
+  <article class="cred" id="cred">
+    <div class="cred-h"><img src="logo.jpg" alt=""><div><b>CLUBE DE DESBRAVADORES LUMINAR</b><span>Campori DSA · credencial do membro</span></div></div>
+    <div class="cred-b">
+      <div class="cred-ph" id="credPh"></div>
+      <h2 class="cred-n" id="credN"></h2>
+      <span class="cred-c" id="credC"></span>
+      <div class="cred-i">
+        <div><span>Nascimento</span><b id="credD">–</b></div>
+        <div><span>Unidade</span><b id="credU">–</b></div>
+        <div><span>Código</span><b id="credI">–</b></div>
+      </div>
+      <div class="cred-qr" id="credQ"></div>
+      <p class="cred-tip" id="credTip">Aumente o brilho da tela para a leitura.</p>
+    </div>
+  </article>
+  <div class="cred-act">
+    <button class="btn sec" type="button" id="credEdit">Editar dados</button>
+    <button class="btn" type="button" id="credClose">Fechar</button>
+  </div>
+  <p class="cred-off" id="credOff" hidden>Sem internet: mostrando a cópia salva no celular.</p>
+</div>
+
+<div class="sheet-bg" id="mSheetBg" hidden>
+  <form class="sheet" id="mForm" role="dialog" aria-modal="true" aria-labelledby="mTitle" novalidate>
+    <div class="grab"></div>
+    <h3 id="mTitle">Editar membro</h3>
+    <p class="sub" id="mSub"></p>
+    <div class="f" id="mNomeF" hidden><label for="mNome">Nome completo</label><input id="mNome" autocomplete="off"></div>
+    <div class="f"><span style="font-size:14px;font-weight:600">Foto</span>
+      <div class="mph"><div class="av" id="mPh"></div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <label class="fbtn">Tirar ou escolher foto<input type="file" id="mFoto" accept="image/*"></label>
+          <button type="button" class="linkb muted" id="mFotoDel" style="min-height:32px;text-align:left">Remover foto</button>
+        </div></div>
+    </div>
+    <div class="f"><span style="font-size:14px;font-weight:600">QR Code do sistema de clubes</span>
+      <label class="fbtn">Enviar print ou foto do QR Code<input type="file" id="mQRf" accept="image/*"></label>
+      <span class="qrst" id="mQRst">Nenhum QR Code ainda.</span>
+      <label for="mQRt" style="font-size:13px;font-weight:600;margin-top:4px">Conteúdo do QR <span class="muted" style="font-weight:500">(preenchido sozinho ao ler a imagem)</span></label>
+      <input id="mQRt" autocomplete="off" placeholder="Ex.: código ou link do QR">
+    </div>
+    <div class="row2">
+      <div class="f"><label for="mCr">Nome no crachá</label><input id="mCr" autocomplete="off"></div>
+      <div class="f"><label for="mNasc">Nascimento</label><input id="mNasc" type="date"></div>
+    </div>
+    <div class="f"><label for="mCargo">Cargo</label><input id="mCargo" autocomplete="off" list="mCargos"><datalist id="mCargos"><option>Diretor</option><option>Diretor Associado</option><option>Diretora Associada</option><option>Secretária</option><option>Tesoureiro</option><option>Conselheiro</option><option>Conselheira</option><option>Conselheiro Associado</option><option>Conselheira Associada</option><option>Instrutor</option><option>Capelania</option><option>Segurança</option><option>Enfermeiro</option><option>Cozinheira</option><option>Desbravador</option><option>Desbravadora</option></datalist></div>
+    <div class="row2">
+      <div class="f"><label for="mCat">Categoria</label><select id="mCat"><option>Diretoria</option><option>Desbravador</option><option>Apoio</option></select></div>
+      <div class="f"><label for="mUn">Unidade</label><select id="mUn"><option value="">—</option><option>Trovão Azul</option><option>Escorpião</option><option>Áquila</option><option>Estrela Cadente</option><option>Solaris</option></select></div>
+    </div>
+    <button class="btn" id="mGo" type="submit">Salvar</button>
+    <button class="linkb muted" id="mClose" type="button" style="width:100%;margin-top:6px">Cancelar</button>
+  </form>
+</div>
+
 <!-- ===== PROVAS ===== -->
 <style>
 .pvs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
@@ -473,12 +611,13 @@ fieldset.f{border:0;margin:0 0 14px;padding:0}
   <button role="tab" data-v="painel" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg>Painel</button>
   <button role="tab" data-v="camisetas" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M8 3l-5 3 2 5 3-1v11h8V10l3 1 2-5-5-3c-.5 1.7-2 3-4 3s-3.5-1.3-4-3z"/></svg>Camisetas</button>
   <button role="tab" data-v="barracas" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L2 20h20L12 3z"/><path d="M12 3v17"/><path d="M12 20l-4-7"/></svg>Barracas</button>
-  <button role="tab" data-v="provas" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3"/><path d="M7 5H4v2a3 3 0 0 0 3 3"/></svg>Provas</button>
+  <button role="tab" data-v="crachas" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 3v3h6V3"/><circle cx="12" cy="11" r="2.5"/><path d="M8 17c.7-1.8 2.2-2.7 4-2.7s3.3.9 4 2.7"/></svg>Crachás</button>
 </nav>
 
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn" hidden>Desfazer</button></div>
 
 <script src="config.js"></script>
+<script>if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});</script>
 <script>
 {
 /* ---------- base ---------- */
@@ -530,12 +669,13 @@ $("gateForm").addEventListener("submit", async e => {
 $("logout").addEventListener("click", () => { store.del("luminar_pin"); PIN = ""; showGate("Digite o PIN para entrar de novo."); });
 
 /* ---------- navegação ---------- */
-const TITLES = { inicio:"Início", lancar:"Pagamentos", painel:"Painel do Campori", camisetas:"Camisetas", barracas:"Barracas", provas:"Provas DSA" };
+const TITLES = { inicio:"Início", lancar:"Pagamentos", painel:"Painel do Campori", camisetas:"Camisetas", barracas:"Barracas", crachas:"Crachás", provas:"Provas DSA" };
 let view = "inicio";
 const loaded = {};
 function go(v){
   view = v;
-  document.querySelectorAll(".nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.v === v));
+  const tabV = document.querySelector(`.nav button[data-v="${v}"]`) ? v : "inicio";
+  document.querySelectorAll(".nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.v === tabV));
   document.querySelectorAll(".view").forEach(s => s.hidden = s.id !== "v-" + v);
   $("title").textContent = TITLES[v];
   window.scrollTo(0, 0);
@@ -550,6 +690,7 @@ async function refresh(){
     else if (view === "lancar") await loadLanc();
     else if (view === "barracas") await loadBarr();
     else if (view === "provas") await loadProvas();
+    else if (view === "crachas") await loadCrachas();
     else if (view === "painel") await loadPainel();
     else if (view === "camisetas") await loadCam();
     loaded[view] = true;
@@ -827,7 +968,7 @@ $("bAdd").addEventListener("change", e => { const n = e.target.value; if (n && !
 document.querySelectorAll("input[name=bst]").forEach(i => i.addEventListener("change", drawFalta));
 $("bClose").addEventListener("click", closeBarr);
 $("bSheetBg").addEventListener("click", e => { if (e.target === $("bSheetBg")) closeBarr(); });
-document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("bSheetBg").hidden) closeBarr(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("bSheetBg").hidden) closeBarr(); if (e.key === "Escape" && !$("mSheetBg").hidden) closeEdit(); });
 $("bForm").addEventListener("submit", async e => {
   e.preventDefault();
   const st = (document.querySelector("input[name=bst]:checked") || {}).value || "Completa";
@@ -835,6 +976,144 @@ $("bForm").addEventListener("submit", async e => {
   try {
     await api("barraca", { row: bSel.row, ocupantes: bOcc, situacao: st, falta: $("bFalta").value.trim() }, true);
     closeBarr(); toast(`${tentName(bSel)} salva.`); await loadBarr();
+  } catch (err) { toast(err.message, true); }
+  finally { b.disabled = false; b.textContent = "Salvar"; }
+});
+
+/* ---------- CRACHÁS ---------- */
+// cópia local (IndexedDB) para usar sem internet
+const idb = (() => {
+  let dbp;
+  const open = () => dbp || (dbp = new Promise((res, rej) => { const r = indexedDB.open("luminar", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+  const tx = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => { const t = db.transaction("kv", mode); const q = fn(t.objectStore("kv")); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }); };
+  return { get: k => tx("readonly", s => s.get(k)).catch(() => null), set: (k, v) => tx("readwrite", s => s.put(v, k)).catch(() => null) };
+})();
+const loadScript = src => new Promise((res, rej) => { if (document.querySelector(`script[src="${src}"]`)) return res(); const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("Não foi possível carregar " + src)); document.head.appendChild(s); });
+const iniciais = n => { const p = String(n || "").split(/\s+/).filter(w => w && !LOW.includes(w.toLowerCase())); return ((p[0] || "")[0] || "") + ((p.length > 1 ? p[p.length-1] : "")[0] || ""); };
+const brDate = iso => iso ? iso.slice(8,10) + "/" + iso.slice(5,7) + "/" + iso.slice(0,4) : "";
+let membros = [], kF = "all", credIdx = -1, credList = [], offline = {}, mSel = null, mFoto = null, mFotoDel = false, mQRimg = null;
+
+async function loadOffline(){ const o = await idb.get("cred"); offline = {}; if (o && o.membros) o.membros.forEach(m => offline[m.id || m.row] = m); return o; }
+async function saveOne(m){ const o = (await idb.get("cred")) || { membros: [], ts: null }; const i = o.membros.findIndex(x => x.row === m.row); if (i >= 0) o.membros[i] = m; else o.membros.push(m); await idb.set("cred", o); offline[m.id || m.row] = m; }
+function drawSaved(o){ $("kSaved").textContent = o && o.ts ? `${o.membros.length} crachás salvos no celular em ${new Date(o.ts).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}. Funciona sem internet.` : "Para abrir os crachás sem internet no Campori."; }
+async function loadCrachas(){
+  const o = await loadOffline(); drawSaved(o);
+  try { const j = await api("membros"); membros = j.membros || []; }
+  catch (err) { if (o && o.membros && o.membros.length) { membros = o.membros.map(m => Object.assign({}, m, { temFoto: !!m.foto, temQR: !!(m.qrTexto || m.qrImg) })); toast("Sem internet: mostrando os crachás salvos no celular."); } else throw err; }
+  renderCrachas();
+}
+const falta = m => !m.temFoto || !m.temQR || !m.nascimento;
+function renderCrachas(){
+  const n = membros.length;
+  $("kFoto").textContent = `${membros.filter(m => m.temFoto).length}/${n}`;
+  $("kQR").textContent = `${membros.filter(m => m.temQR).length}/${n}`;
+  $("kNasc").textContent = `${membros.filter(m => m.nascimento).length}/${n}`;
+  const q = $("kQ").value.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  credList = membros.filter(m => (kF === "all" || (kF === "falta" ? falta(m) : m.categoria === kF)) && (!q || (m.nome + " " + m.cracha + " " + m.id).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").includes(q)));
+  $("kList").innerHTML = credList.map((m, i) => { const off = offline[m.id || m.row];
+    return `<li><button type="button" data-i="${i}"><span class="av">${off && off.foto ? `<img src="${off.foto}" alt="">` : esc(iniciais(m.nome).toUpperCase())}</span><span><span class="pn">${esc(m.cracha || m.nome)}</span><span class="pc">${esc(m.cargo || m.categoria)}${m.unidade ? " · " + esc(m.unidade) : ""}</span></span><span class="flags">${!m.temFoto ? "<i>sem foto</i>" : ""}${!m.temQR ? "<i>sem QR</i>" : ""}${m.temFoto && m.temQR ? '<i class="ok">pronto</i>' : ""}</span></button></li>`; }).join("") || '<li class="empty">Ninguém com esse filtro.</li>';
+}
+document.querySelectorAll("[data-kf]").forEach(b => b.addEventListener("click", () => { kF = b.dataset.kf; document.querySelectorAll("[data-kf]").forEach(x => x.setAttribute("aria-pressed", x === b)); renderCrachas(); }));
+$("kQ").addEventListener("input", renderCrachas);
+$("kList").addEventListener("click", e => { const b = e.target.closest("button[data-i]"); if (b) openCred(+b.dataset.i); });
+$("kSave").addEventListener("click", async () => {
+  const b = $("kSave"); b.disabled = true; b.textContent = "Baixando crachás…";
+  try { const j = await api("credenciais"); const o = { ts: Date.now(), membros: j.membros || [] }; await idb.set("cred", o); await loadOffline(); drawSaved(o); renderCrachas(); toast(`${o.membros.length} crachás salvos no celular.`); }
+  catch (err) { toast(err.message, true); } finally { b.disabled = false; b.textContent = "Atualizar crachás salvos"; }
+});
+
+// credencial em tela cheia
+async function qrSvg(text){ await loadScript("vendor/qrcode.js"); qrcode.stringToBytes = qrcode.stringToBytesFuncs["UTF-8"]; const q = qrcode(0, "M"); q.addData(text, "Byte"); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); }
+async function drawCred(m, isOff){
+  $("credPh").innerHTML = m.foto ? `<img src="${m.foto}" alt="Foto de ${esc(m.nome)}">` : esc(iniciais(m.nome).toUpperCase());
+  $("credN").textContent = m.nome; $("credC").textContent = m.cargo || m.categoria || "Membro";
+  $("credD").textContent = brDate(m.nascimento) || "—"; $("credU").textContent = m.unidade || "—"; $("credI").textContent = m.id || "—";
+  const Q = $("credQ");
+  if (m.qrTexto) { Q.className = "cred-qr"; try { Q.innerHTML = await qrSvg(m.qrTexto); } catch (err) { Q.className = "cred-qr none"; Q.textContent = "Não foi possível desenhar o QR Code."; } }
+  else if (m.qrImg) { Q.className = "cred-qr"; Q.innerHTML = `<img src="${m.qrImg}" alt="QR Code">`; }
+  else if (m.temQR && !isOff) { Q.className = "cred-qr none"; Q.textContent = "Carregando QR Code…"; }
+  else { Q.className = "cred-qr none"; Q.textContent = "QR Code ainda não cadastrado. Toque em Editar dados para enviar."; }
+  $("credTip").hidden = !(m.qrTexto || m.qrImg);
+  $("credOff").hidden = !isOff;
+}
+async function openCred(i){
+  credIdx = i; const base = credList[i]; if (!base) return;
+  $("credCt").textContent = `${i + 1} de ${credList.length}`;
+  $("credPrev").disabled = i === 0; $("credNext").disabled = i === credList.length - 1;
+  const off = offline[base.id || base.row];
+  mSel = Object.assign({}, base, off || {});
+  $("credBg").hidden = false; document.body.style.overflow = "hidden"; $("credBg").scrollTop = 0;
+  await drawCred(Object.assign({}, base, off || {}, { temQR: base.temQR }), false);
+  try { const j = await api("membro", { row: base.row }); if (credIdx !== i) return; await drawCred(j.membro, false); if (off) saveOne(j.membro); mSel = j.membro; }
+  catch (err) { if (credIdx !== i) return; if (off) { await drawCred(off, true); mSel = off; } else if (err.code !== "pin") toast(err.message, true); }
+}
+function closeCred(){ $("credBg").hidden = true; credIdx = -1; document.body.style.overflow = ""; }
+$("credX").addEventListener("click", closeCred); $("credClose").addEventListener("click", closeCred);
+$("credPrev").addEventListener("click", () => credIdx > 0 && openCred(credIdx - 1));
+$("credNext").addEventListener("click", () => credIdx < credList.length - 1 && openCred(credIdx + 1));
+{ let sx = null; const c = $("cred");
+  c.addEventListener("touchstart", e => { sx = e.touches[0].clientX; }, { passive: true });
+  c.addEventListener("touchend", e => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 60) $(dx < 0 ? "credNext" : "credPrev").click(); }, { passive: true }); }
+document.addEventListener("keydown", e => { if ($("credBg").hidden || !$("mSheetBg").hidden) return; if (e.key === "Escape") closeCred(); if (e.key === "ArrowRight") $("credNext").click(); if (e.key === "ArrowLeft") $("credPrev").click(); });
+
+// edição
+function fileImage(file){ return new Promise((res, rej) => { const u = URL.createObjectURL(file); const im = new Image(); im.onload = () => { URL.revokeObjectURL(u); res(im); }; im.onerror = () => { URL.revokeObjectURL(u); rej(new Error("Não consegui abrir essa imagem.")); }; im.src = u; }); }
+function canvasOf(im, w, h, sx, sy, sw, sh){ const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.drawImage(im, sx, sy, sw, sh, 0, 0, w, h); return c; }
+function drawMPh(src, nome){ $("mPh").innerHTML = src ? `<img src="${src}" alt="">` : esc(iniciais(nome).toUpperCase()); }
+function openEdit(m){
+  mSel = m; mFoto = null; mFotoDel = false; mQRimg = null;
+  $("mTitle").textContent = m ? (m.cracha || m.nome) : "Membro novo"; $("mSub").textContent = m ? `${m.id} · ${m.nome}` : "Será adicionado no fim da aba App Membros.";
+  $("mNomeF").hidden = !!m; $("mNome").value = "";
+  drawMPh(m && m.foto, m ? m.nome : "?"); $("mFotoDel").hidden = !(m && (m.foto || m.temFoto));
+  $("mQRt").value = (m && m.qrTexto) || ""; const st = $("mQRst"); st.className = "qrst"; st.textContent = m && (m.qrTexto || m.qrImg || m.temQR) ? "QR Code já cadastrado. Envie outro para trocar." : "Nenhum QR Code ainda.";
+  $("mCr").value = (m && m.cracha) || ""; $("mNasc").value = (m && m.nascimento) || ""; $("mCargo").value = (m && m.cargo) || "";
+  $("mCat").value = (m && m.categoria) || "Desbravador"; $("mUn").value = (m && m.unidade) || "";
+  $("mFoto").value = ""; $("mQRf").value = "";
+  $("mSheetBg").hidden = false; document.body.style.overflow = "hidden";
+}
+function closeEdit(){ $("mSheetBg").hidden = true; if ($("credBg").hidden) document.body.style.overflow = ""; }
+$("credEdit").addEventListener("click", () => mSel && openEdit(mSel));
+$("kAdd").addEventListener("click", () => openEdit(null));
+$("mClose").addEventListener("click", closeEdit);
+$("mSheetBg").addEventListener("click", e => { if (e.target === $("mSheetBg")) closeEdit(); });
+$("mFoto").addEventListener("change", async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const im = await fileImage(f); const s = Math.min(im.naturalWidth, im.naturalHeight); const c = canvasOf(im, 360, 360, (im.naturalWidth - s) / 2, (im.naturalHeight - s) / 2, s, s);
+    mFoto = c.toDataURL("image/jpeg", 0.82); mFotoDel = false; drawMPh(mFoto); $("mFotoDel").hidden = false; }
+  catch (err) { toast(err.message, true); }
+});
+$("mFotoDel").addEventListener("click", () => { mFoto = null; mFotoDel = true; drawMPh(null, mSel ? mSel.nome : "?"); $("mFotoDel").hidden = true; });
+$("mQRf").addEventListener("change", async e => {
+  const f = e.target.files[0]; if (!f) return; const st = $("mQRst"); st.className = "qrst"; st.textContent = "Lendo o QR Code…";
+  try {
+    const im = await fileImage(f); const k = Math.min(1, 1000 / Math.max(im.naturalWidth, im.naturalHeight));
+    const w = Math.round(im.naturalWidth * k), h = Math.round(im.naturalHeight * k);
+    const c = canvasOf(im, w, h, 0, 0, im.naturalWidth, im.naturalHeight);
+    mQRimg = c.toDataURL("image/jpeg", 0.9);
+    await loadScript("vendor/jsqr.js");
+    const r = jsQR(c.getContext("2d").getImageData(0, 0, w, h).data, w, h, { inversionAttempts: "attemptBoth" });
+    if (r && r.data) { $("mQRt").value = r.data; st.className = "qrst ok"; st.textContent = "QR Code lido com sucesso. Ele será redesenhado nítido no crachá."; }
+    else { st.className = "qrst no"; st.textContent = "Não consegui ler o código nessa imagem. Vou guardar a imagem assim mesmo; se puder, envie um print mais nítido."; }
+  } catch (err) { st.className = "qrst no"; st.textContent = err.message; }
+});
+$("mForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const novo = !mSel;
+  if (novo && !$("mNome").value.trim()) { toast("Digite o nome completo.", true); return; }
+  const data = { cracha: $("mCr").value.trim(), nascimento: $("mNasc").value, cargo: $("mCargo").value.trim(), categoria: $("mCat").value, unidade: $("mUn").value, qrTexto: $("mQRt").value.trim() };
+  if (novo) data.nome = $("mNome").value.trim(); else data.row = mSel.row;
+  if (mFoto) data.foto = mFoto; else if (mFotoDel) data.removerFoto = true;
+  if (mQRimg) data.qrImg = mQRimg;
+  if (!mQRimg && !data.qrTexto && mSel && (mSel.qrTexto || mSel.temQR) && !mSel.qrImg) delete data.qrTexto; // não apaga um QR salvo só como imagem
+  const b = $("mGo"); b.disabled = true; b.textContent = "Salvando…";
+  try {
+    const j = await api("salvarMembro", data, true); const m = j.membro;
+    closeEdit(); toast(`${m.cracha || m.nome}: dados salvos.`);
+    if (offline[m.id || m.row] || (await idb.get("cred"))) await saveOne(m);
+    const i = membros.findIndex(x => x.row === m.row); const pub = Object.assign({}, m, { temFoto: !!m.foto, temQR: !!(m.qrTexto || m.qrImg) });
+    if (i >= 0) membros[i] = pub; else membros.push(pub);
+    renderCrachas();
+    if (!$("credBg").hidden && !novo) { mSel = m; await drawCred(m, false); }
   } catch (err) { toast(err.message, true); }
   finally { b.disabled = false; b.textContent = "Salvar"; }
 });
