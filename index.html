@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Luminar DSA</title>
-<meta name="description" content="Pagamentos, camisetas e provas do Campori DSA — Clube de Desbravadores Luminar">
+<meta name="description" content="Contagem, pagamentos, camisetas, barracas e provas do Campori DSA — Clube de Desbravadores Luminar">
 <meta name="theme-color" content="#0B1638">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -46,8 +46,8 @@ button,input,select{font:inherit}
 .wrap{max-width:600px;margin:0 auto;padding:16px 16px calc(var(--nav-h) + var(--safe-b) + 28px)}
 
 /* navegação inferior */
-.nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--navy);border-top:1px solid rgba(255,255,255,.08);padding:6px 8px calc(var(--safe-b) + 6px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
-.nav button{border:0;background:transparent;color:#aeb8d4;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:52px;border-radius:12px;font:600 11px Inter,sans-serif;cursor:pointer;padding:4px 0}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--navy);border-top:1px solid rgba(255,255,255,.08);padding:6px 4px calc(var(--safe-b) + 6px);display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}
+.nav button{border:0;background:transparent;color:#aeb8d4;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:52px;border-radius:12px;font:600 10.5px Inter,sans-serif;letter-spacing:-.01em;cursor:pointer;padding:4px 0;white-space:nowrap}
 .nav button svg{width:24px;height:24px}
 .nav button[aria-selected=true]{color:var(--gold);background:rgba(245,197,24,.1)}
 .nav button:focus-visible{outline:3px solid var(--gold);outline-offset:-2px}
@@ -113,12 +113,73 @@ fieldset.f{border:0;margin:0 0 14px;padding:0}
 
 <header class="top">
   <img src="logo.jpg" alt="" width="44" height="44">
-  <div class="t"><h1 id="title">Pagamentos</h1><p>Clube Luminar · Campori DSA</p></div>
+  <div class="t"><h1 id="title">Luminar DSA</h1><p>Clube Luminar · Campori DSA</p></div>
   <button class="iconbtn" id="refresh" aria-label="Atualizar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
   <button class="iconbtn" id="logout" aria-label="Sair e trocar PIN"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></button>
 </header>
 
 <main class="wrap">
+
+<!-- ===== INÍCIO ===== -->
+<style>
+.count{background:linear-gradient(160deg,#13245a 0%,#0B1638 70%);color:#fff;border:1px solid rgba(245,197,24,.35);text-align:center;padding:22px 18px 18px;position:relative;overflow:hidden}
+.count::before{content:"";position:absolute;inset:0;background:radial-gradient(1.5px 1.5px at 12% 20%,#fff8 50%,transparent),radial-gradient(1px 1px at 80% 30%,#fff9 50%,transparent),radial-gradient(1.5px 1.5px at 65% 75%,#fff6 50%,transparent),radial-gradient(1px 1px at 25% 80%,#fff7 50%,transparent),radial-gradient(1px 1px at 90% 85%,#fff5 50%,transparent);pointer-events:none}
+.count small{font:700 12px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#c9d2ea}
+.count .days{font:900 clamp(64px,22vw,96px)/1 Montserrat,sans-serif;color:var(--gold);margin:6px 0 0}
+.count .unit{font:800 18px Montserrat,sans-serif}
+.count .hm{display:flex;justify-content:center;gap:10px;margin:14px 0 10px}
+.count .hm div{background:rgba(255,255,255,.08);border-radius:12px;padding:6px 12px;min-width:72px}
+.count .hm b{display:block;font:800 22px Montserrat,sans-serif}
+.count .hm span{font-size:11px;color:#c9d2ea;font-weight:600}
+.count .when{font-size:14px;color:#e6ebf7;margin:0;position:relative}
+.next{display:grid;grid-template-columns:60px minmax(0,1fr);gap:14px;align-items:center}
+.cal{width:60px;border-radius:12px;overflow:hidden;text-align:center;background:var(--soft);border:1px solid var(--line)}
+.cal span{display:block;background:var(--navy);color:var(--gold);font:800 11px Montserrat,sans-serif;padding:3px 0;text-transform:uppercase}
+.cal b{display:block;font:900 24px/1.5 Montserrat,sans-serif}
+.next .ev{font-weight:700;font-size:16px;line-height:1.3}
+.next .rel{font-size:13px;color:var(--muted)}
+.badge{display:inline-block;font:700 11px Inter,sans-serif;padding:2px 8px;border-radius:99px;background:var(--gold);color:var(--navy);margin-bottom:4px}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.tile{background:var(--paper);color:var(--ink);border:0;border-radius:16px;padding:14px;text-align:left;cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,.22);display:flex;flex-direction:column;gap:4px;min-height:118px;font:inherit}
+.tile:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.tile span{font-size:12px;font-weight:600;color:var(--muted);line-height:1.3}
+.tile b{font:900 clamp(22px,7vw,28px)/1.1 Montserrat,sans-serif;white-space:nowrap}
+.tile em{font-style:normal;font-size:12px;color:var(--muted);margin-top:auto;line-height:1.3}
+.tile .track{height:8px;margin-top:4px;width:100%}
+.tile.warn b{color:var(--no)}.tile.good b{color:var(--ok)}
+.tl{list-style:none;margin:0;padding:0;position:relative}
+.tl::before{content:"";position:absolute;left:51px;top:10px;bottom:10px;width:2px;background:var(--line)}
+.tl li{display:grid;grid-template-columns:40px 16px minmax(0,1fr);gap:0 8px;align-items:start;padding:7px 0;position:relative}
+.tl .dt{font:800 13px/1.2 Montserrat,sans-serif;text-align:right;padding-top:2px}
+.tl .dt small{display:block;font:600 10px Inter,sans-serif;color:var(--muted);text-transform:uppercase}
+.tl .dot{width:14px;height:14px;border-radius:99px;background:var(--paper);border:3px solid var(--navy);margin:3px 0 0 1px;position:relative;z-index:1}
+@media (prefers-color-scheme:dark){.tl .dot{border-color:var(--gold)}}
+.tl .tx b{display:block;font-size:14px;line-height:1.3}
+.tl .tx span{font-size:12px;color:var(--muted)}
+.tl li.past{opacity:.45}
+.tl li.past .tx b{text-decoration:line-through}
+.tl li.now .dot{background:var(--gold);border-color:var(--gold);box-shadow:0 0 0 4px rgba(245,197,24,.3)}
+.tl li.big .dot{background:var(--gold)}
+.tl li.big .tx b{font-family:Montserrat,sans-serif;font-weight:800}
+.tl li.tbd .dt{color:var(--muted);font-size:11px}
+</style>
+<section id="v-inicio" class="view" hidden>
+  <div class="card count" aria-live="polite">
+    <small id="iLbl">Faltam</small>
+    <div class="days"><span id="iDays">–</span></div>
+    <div class="unit" id="iUnit">dias para a saída</div>
+    <div class="hm"><div><b id="iH">–</b><span>horas</span></div><div><b id="iM">–</b><span>minutos</span></div></div>
+    <p class="when" id="iWhen">&nbsp;</p>
+  </div>
+  <div class="card"><div class="next" id="iNext"><div class="skel" style="grid-column:1/-1"></div></div></div>
+  <div class="tiles">
+    <button class="tile" type="button" data-go="painel"><span>Arrecadado</span><b id="tPago">–</b><div class="track"><i id="tBar"></i></div><em id="tPct">&nbsp;</em></button>
+    <button class="tile" type="button" data-go="painel" id="tSemT"><span>Sem nenhum pagamento</span><b id="tSem">–</b><em id="tQuit">&nbsp;</em></button>
+    <button class="tile" type="button" data-go="camisetas" id="tCamT"><span>Camisetas pagas</span><b id="tCam">–</b><em id="tCamF">&nbsp;</em></button>
+    <button class="tile" type="button" data-go="barracas" id="tBarT"><span>Sem barraca</span><b id="tBarr">–</b><em id="tBarF">&nbsp;</em></button>
+  </div>
+  <div class="card"><h2>Cronograma até o Campori</h2><ul class="tl" id="iTl"><li><div class="skel" style="grid-column:1/-1"></div></li></ul></div>
+</section>
 
 <!-- ===== LANÇAR ===== -->
 <style>
@@ -300,6 +361,80 @@ fieldset.f{border:0;margin:0 0 14px;padding:0}
   </form>
 </div>
 
+<!-- ===== BARRACAS ===== -->
+<style>
+.bsum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.bsum div{background:var(--soft);border-radius:12px;padding:8px 10px}
+.bsum b{display:block;font:800 20px Montserrat,sans-serif}
+.bsum span{font-size:11px;color:var(--muted);font-weight:600;line-height:1.2;display:block}
+.alert{border-radius:12px;padding:10px 12px;font-size:14px;margin-top:12px;background:var(--nobg);color:var(--no);font-weight:600}
+.alert.ok{background:var(--okbg);color:var(--ok)}
+.tents{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.tents button{width:100%;text-align:left;background:var(--paper);color:var(--ink);border:0;border-radius:16px;padding:14px;cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,.22);display:block;font:inherit}
+.tents button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.tents .hd{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.tents .ic{width:40px;height:40px;border-radius:10px;background:var(--navy);color:var(--gold);display:grid;place-items:center;flex:none}
+@media (prefers-color-scheme:dark){.tents .ic{background:var(--gold);color:var(--navy)}}
+.tents .nm{flex:1;font-weight:700;font-size:15px;line-height:1.25}
+.tents .nm small{display:block;font-weight:500;font-size:12px;color:var(--muted)}
+.pill.res{background:var(--soft);color:var(--muted)}
+.seats{display:flex;gap:4px;margin:2px 0 8px}
+.seats i{flex:1;height:8px;border-radius:99px;background:var(--soft)}
+.seats i.on{background:var(--gold)}
+.occ{display:flex;flex-wrap:wrap;gap:6px}
+.occ span{background:var(--soft);border-radius:99px;padding:2px 10px;font-size:13px;font-weight:600}
+.occ .none{background:transparent;color:var(--muted);font-weight:500;padding:0}
+.tents .miss{font-size:13px;color:var(--no);font-weight:600;margin-top:8px}
+.tents .mix{font-size:12px;color:var(--no);margin-top:6px}
+.sec-t{color:#fff;font-size:16px;margin:18px 0 10px}
+.nob{list-style:none;margin:0;padding:0}
+.nob li{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:8px 0;border-bottom:1px solid var(--line)}
+.nob li:last-child{border-bottom:0}
+.nob small{color:var(--muted);white-space:nowrap}
+.bocc{display:flex;flex-direction:column;gap:6px;margin:4px 0 10px}
+.bocc div{display:flex;align-items:center;gap:8px;background:var(--soft);border-radius:12px;padding:4px 4px 4px 12px;font-size:14px}
+.bocc div span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bocc div small{color:var(--muted);font-size:12px;white-space:nowrap}
+.bocc button{border:0;background:transparent;color:var(--muted);font-size:22px;width:40px;height:40px;border-radius:99px;cursor:pointer;flex:none}
+</style>
+<section id="v-barracas" class="view" hidden>
+  <div class="card">
+    <h2 style="margin-bottom:8px">Lugares nas barracas</h2>
+    <div class="track"><i id="bBar"></i></div>
+    <div class="bsum">
+      <div><b id="bAloc">–</b><span>pessoas com barraca</span></div>
+      <div><b id="bSem">–</b><span>ainda sem barraca</span></div>
+      <div><b id="bVagas">–</b><span>lugares prontos</span></div>
+    </div>
+    <div id="bAlert"></div>
+  </div>
+  <h2 class="sec-t">Barracas</h2>
+  <ul class="tents" id="bList"><li><div class="skel"></div></li></ul>
+  <h2 class="sec-t" id="bNoT">Ainda sem barraca</h2>
+  <div class="card"><ul class="nob" id="bNo"></ul></div>
+  <p class="empty">Quem não vai ao Campori fica fora da divisão: edite a coluna J da aba App Barracas.</p>
+</section>
+
+<div class="sheet-bg" id="bSheetBg" hidden>
+  <form class="sheet" id="bForm" role="dialog" aria-modal="true" aria-labelledby="bName" novalidate>
+    <div class="grab"></div>
+    <h3 id="bName">Barraca</h3>
+    <p class="sub" id="bSub"></p>
+    <div class="f"><label for="bAdd">Quem dorme nesta barraca</label>
+      <div class="bocc" id="bOcc"></div>
+      <select id="bAdd"></select>
+      <small id="bCap"></small>
+    </div>
+    <fieldset class="f"><legend>Situação</legend><div class="seg">
+      <label><input type="radio" name="bst" value="Completa"><span>Completa</span></label>
+      <label><input type="radio" name="bst" value="Pendência"><span>Pendência</span></label>
+    </div></fieldset>
+    <div class="f" id="bFaltaF"><label for="bFalta">O que falta</label><input id="bFalta" autocomplete="off" placeholder="Ex.: jogo de varetas B"></div>
+    <button class="btn" id="bGo" type="submit">Salvar</button>
+    <button class="linkb muted" id="bClose" type="button" style="width:100%;margin-top:6px">Fechar</button>
+  </form>
+</div>
+
 <!-- ===== PROVAS ===== -->
 <style>
 .pvs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
@@ -323,42 +458,21 @@ fieldset.f{border:0;margin:0 0 14px;padding:0}
 .ens span.past{opacity:.5;text-decoration:line-through}
 </style>
 <section id="v-provas" class="view" hidden>
-  <div class="card"><h2>Responsáveis pelas provas</h2>
-    <ul class="pvs">
-      <li class="pv"><span class="code">P1</span><div><b>Sempre no Alvo</b><small>Versos por classe e tiro ao alvo · 8 min</small><div class="who"><span>Emilly Andrade</span><span>Jackeline</span></div></div></li>
-      <li class="pv"><span class="code">P2</span><div><b>Sempre Rumo ao Alto</b><small>Escalada · 1 de cada classe + 1 da diretoria · 4 min</small><div class="who"><span>Luigge</span><span>Jhordan</span></div></div></li>
-      <li class="pv"><span class="code">P3</span><div><b>Labirinto das Classes</b><small>Rastejo, 6 esferas e estilingue · 5 min</small><div class="who"><span>Antônio Gabriel</span><span>Yasmin Cavalcante</span></div></div></li>
-      <li class="pv"><span class="code">P4</span><div><b>Sempre Usando a Armadura</b><small>RUD, insígnias, grua e tanque · 12 min</small><div class="who"><span>Bianca Dourado</span><span>Maria Eduarda</span></div></div></li>
-      <li class="pv"><span class="code">P5</span><div><b>Aguardando a Volta do Fiel e Verdadeiro</b><small>Perguntas das classes, foguete e nós às cegas · 12 min</small><div class="who"><span>Wesley Azevedo</span><span>Adalzira</span></div></div></li>
-      <li class="pv"><span class="code">P6</span><div><b>Desbrava Cross</b><small>5 obstáculos · 18 participantes · 10 min</small><div class="who"><span>Todo o clube</span></div></div></li>
-    </ul>
-  </div>
-  <div class="card"><h2>Desafio das Portas <span class="muted" style="font:600 13px Inter,sans-serif">· vale 2 · treinar as 6</span></h2>
-    <ul class="doors">
-      <li><span>Cavalo com amarras</span><b>Biller</b></li>
-      <li><span>Nós e amarras</span><b>Biller</b></li>
-      <li><span>Primeiros socorros</span><b>Cláudio</b></li>
-      <li><span>Hasteamento de bandeira</span><b>Jady Aparecida</b></li>
-      <li><span>Vestindo o desbravador</span><b>Bianca e Maria Eduarda</b></li>
-      <li><span>Arrumando a mochila</span><b>Thaliane</b></li>
-    </ul>
-  </div>
-  <div class="card"><h2>Coordenação</h2>
-    <div class="coord"><div><span>Execução no Campori</span><b>Gabriela e Esther</b></div><div><span>Ensaios</span><b>Joctan e Gabriel</b></div></div>
-    <p class="note">Troféu: participar de no mínimo 5 das 8 atividades.</p>
-  </div>
-  <div class="card"><h2>Ensaios das provas</h2>
-    <div class="ens" id="ens"><span data-d="2026-12-04">Sex 04/12</span><span data-d="2026-12-06">Dom 06/12</span><span data-d="2026-12-11">Sex 11/12</span><span data-d="2026-12-18">Sex 18/12</span></div>
-    <p class="note">Saída para o Campori: segunda, 11/01, às 22h30 (carregar o caminhão às 19h30).</p>
-  </div>
+  <div class="card"><h2>Responsáveis pelas provas</h2><ul class="pvs" id="prList"><li><div class="skel"></div></li></ul></div>
+  <div class="card" id="prDoorsCard"><h2>Desafio das Portas <span class="muted" style="font:600 13px Inter,sans-serif">· vale 2 · treinar as 6</span></h2><ul class="doors" id="prDoors"></ul></div>
+  <div class="card" id="prCoordCard"><h2>Coordenação</h2><div class="coord" id="prCoord"></div><div id="prNotes"></div></div>
+  <div class="card"><h2>Ensaios das provas</h2><div class="ens" id="ens"></div><p class="note" id="prSaida"></p></div>
+  <p class="empty">Para mudar responsáveis ou datas, edite as abas App Provas e App Cronograma da planilha.</p>
 </section>
 
 </main>
 
 <nav class="nav" role="tablist" aria-label="Seções">
-  <button role="tab" data-v="lancar" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M7 15h4"/></svg>Lançar</button>
+  <button role="tab" data-v="inicio" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>Início</button>
+  <button role="tab" data-v="lancar" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M7 15h4"/></svg>Lançar</button>
   <button role="tab" data-v="painel" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg>Painel</button>
   <button role="tab" data-v="camisetas" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M8 3l-5 3 2 5 3-1v11h8V10l3 1 2-5-5-3c-.5 1.7-2 3-4 3s-3.5-1.3-4-3z"/></svg>Camisetas</button>
+  <button role="tab" data-v="barracas" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L2 20h20L12 3z"/><path d="M12 3v17"/><path d="M12 20l-4-7"/></svg>Barracas</button>
   <button role="tab" data-v="provas" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3"/><path d="M7 5H4v2a3 3 0 0 0 3 3"/></svg>Provas</button>
 </nav>
 
@@ -391,6 +505,7 @@ async function api(action, data, post){
   } catch (e) { throw new ApiError("Sem conexão. Verifique a internet e tente de novo.", "net"); }
   let j; try { j = await res.json(); } catch (e) { throw new ApiError("Resposta inesperada do Apps Script. Confira a implantação.", "bad"); }
   if (!j.ok) { if (j.code === "pin") showGate("PIN incorreto ou alterado. Digite de novo."); throw new ApiError(j.error || "Erro.", j.code); }
+  if (post) Object.keys(loaded).forEach(k => { if (k !== view) delete loaded[k]; });
   return j;
 }
 
@@ -415,8 +530,8 @@ $("gateForm").addEventListener("submit", async e => {
 $("logout").addEventListener("click", () => { store.del("luminar_pin"); PIN = ""; showGate("Digite o PIN para entrar de novo."); });
 
 /* ---------- navegação ---------- */
-const TITLES = { lancar:"Pagamentos", painel:"Painel do Campori", camisetas:"Camisetas", provas:"Provas DSA" };
-let view = "lancar";
+const TITLES = { inicio:"Início", lancar:"Pagamentos", painel:"Painel do Campori", camisetas:"Camisetas", barracas:"Barracas", provas:"Provas DSA" };
+let view = "inicio";
 const loaded = {};
 function go(v){
   view = v;
@@ -431,7 +546,10 @@ document.querySelectorAll(".nav button").forEach(b => b.addEventListener("click"
 async function refresh(){
   const r = $("refresh"); r.classList.add("spin");
   try {
-    if (view === "lancar") await loadLanc();
+    if (view === "inicio") await loadInicio();
+    else if (view === "lancar") await loadLanc();
+    else if (view === "barracas") await loadBarr();
+    else if (view === "provas") await loadProvas();
     else if (view === "painel") await loadPainel();
     else if (view === "camisetas") await loadCam();
     loaded[view] = true;
@@ -592,11 +710,153 @@ $("cForm").addEventListener("submit", async e => {
   finally { b.disabled = false; b.textContent = "Salvar"; }
 });
 
-/* ---------- provas ---------- */
-document.querySelectorAll("#ens span").forEach(x => { if (x.dataset.d < today()) x.classList.add("past"); });
+/* ---------- utilidades de data e nome ---------- */
+const WD = ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
+const MO = ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
+const WDL = ["domingo","segunda","terça","quarta","quinta","sexta","sábado"];
+const toDate = (iso, hora) => { if (!iso) return null; const [y,m,d] = iso.split("-").map(Number); const [hh,mm] = (hora || "00:00").split(":").map(Number); return new Date(y, m-1, d, hh || 0, mm || 0); };
+const dm = iso => iso ? iso.slice(8,10) + "/" + iso.slice(5,7) : "";
+const dayDiff = iso => { const a = toDate(today()), b = toDate(iso); return Math.round((b - a) / 864e5); };
+const relDay = iso => { const n = dayDiff(iso); return n === 0 ? "hoje" : n === 1 ? "amanhã" : n === -1 ? "ontem" : n > 1 ? `em ${n} dias` : `há ${-n} dias`; };
+const LOW = ["de","da","do","das","dos","e"];
+const tc = s => String(s || "").toLowerCase().split(/\s+/).map((w,i) => i && LOW.includes(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+const curto = s => { const p = String(s || "").trim().split(/\s+/).filter(w => !LOW.includes(w.toLowerCase())); return tc(p.length > 1 ? p[0] + " " + p[p.length-1] : p[0] || ""); };
+
+/* ---------- INÍCIO ---------- */
+let crono = [], tick = null;
+function target(){ const s = crono.find(x => x.tipo === "Saída" && x.data) || crono.filter(x => x.data).slice(-1)[0]; return s ? { d: toDate(s.data, s.hora), ev: s } : null; }
+function drawCount(){
+  const t = target(); if (!t) return;
+  const ms = t.d - new Date();
+  if (ms <= 0) { $("iLbl").textContent = "Chegou a hora"; $("iDays").textContent = "🏕"; $("iUnit").textContent = "Bom Campori, Luminar!"; $("iH").textContent = "0"; $("iM").textContent = "0"; }
+  else {
+    const days = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4);
+    $("iLbl").textContent = days === 0 ? "É hoje! Faltam" : "Faltam";
+    $("iDays").textContent = days; $("iUnit").textContent = (days === 1 ? "dia" : "dias") + " para a saída";
+    $("iH").textContent = h; $("iM").textContent = String(m).padStart(2, "0");
+  }
+  const d = t.d; $("iWhen").textContent = `${WDL[d.getDay()].replace(/^./, c => c.toUpperCase())}, ${dm(t.ev.data)}${t.ev.hora ? " às " + t.ev.hora.replace(":", "h") : ""} · ${t.ev.evento}`;
+}
+async function loadInicio(){
+  const j = await api("inicio");
+  crono = j.cronograma || [];
+  drawCount(); clearInterval(tick); tick = setInterval(drawCount, 30000);
+  const hoje = today();
+  const nx = crono.find(x => x.data && x.data >= hoje && x.tipo !== "Saída") || crono.find(x => x.data && x.data >= hoje);
+  if (nx) { const d = toDate(nx.data);
+    $("iNext").innerHTML = `<div class="cal"><span>${MO[d.getMonth()]}</span><b>${d.getDate()}</b></div><div><span class="badge">${nx.data === hoje ? "Hoje" : "Próximo compromisso"}</span><div class="ev">${esc(nx.evento)}</div><div class="rel">${WDL[d.getDay()].replace(/^./, c => c.toUpperCase())}${nx.hora ? " às " + esc(nx.hora.replace(":", "h")) : ""} · ${relDay(nx.data)}${nx.detalhe ? " · " + esc(nx.detalhe) : ""}</div></div>`;
+  } else $("iNext").innerHTML = `<div style="grid-column:1/-1" class="muted">Nenhum compromisso marcado. Adicione na aba App Cronograma.</div>`;
+  const p = j.pagamentos || {}, meta = num(p.meta), pago = num(p.pago), pct = meta ? pago / meta * 100 : 0;
+  $("tPago").textContent = pago >= 1000 ? "R$ " + (pago/1000).toLocaleString("pt-BR",{maximumFractionDigits:1}) + " mil" : brl(pago); $("tBar").style.width = Math.min(100, pct) + "%";
+  $("tPct").textContent = pct.toLocaleString("pt-BR", { maximumFractionDigits: 0 }) + "% da meta";
+  $("tSem").textContent = p.semPagamento ?? "–"; $("tSemT").className = "tile" + (p.semPagamento > 0 ? " warn" : " good");
+  $("tQuit").textContent = (p.quitados || "0") + " já quitaram";
+  const c = j.camisetas;
+  $("tCam").textContent = c ? `${c.pagos}/${c.total}` : "–"; $("tCamF").textContent = c ? `${c.total - c.pagos} pendentes` : "Sem dados";
+  $("tCamT").className = "tile" + (c && c.pagos === c.total ? " good" : "");
+  const b = j.barracas;
+  $("tBarr").textContent = b ? b.semBarraca : "–";
+  $("tBarF").textContent = b ? (b.pendencias ? `${b.pendencias} barraca${b.pendencias > 1 ? "s" : ""} com pendência` : "Todas as barracas completas") : "Sem dados";
+  $("tBarT").className = "tile" + (b && b.semBarraca === 0 ? " good" : b && b.semBarraca > 0 ? " warn" : "");
+  const sorted = crono.filter(x => x.data).concat(crono.filter(x => !x.data));
+  let nowSet = false;
+  $("iTl").innerHTML = sorted.map(x => {
+    let cls = "";
+    if (!x.data) cls = "tbd"; else if (x.data < hoje) cls = "past"; else if (!nowSet) { cls = "now"; nowSet = true; }
+    if (x.tipo === "Saída") cls += " big";
+    const d = x.data ? toDate(x.data) : null;
+    return `<li class="${cls}"><span class="dt">${d ? dm(x.data) + `<small>${WD[d.getDay()]}</small>` : "a conf."}</span><span class="dot"></span><span class="tx"><b>${esc(x.evento)}</b><span>${[x.hora ? x.hora.replace(":", "h") : "", x.detalhe].filter(Boolean).map(esc).join(" · ")}</span></span></li>`;
+  }).join("") || '<li><span></span><span></span><span class="tx">Nada no cronograma ainda.</span></li>';
+}
+document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => go(b.dataset.go)));
+
+/* ---------- BARRACAS ---------- */
+const MASC = ["trovão azul","escorpião"];
+let barr = [], bPeople = [], bSel = null, bOcc = [];
+const tentName = x => x.modelo + (/^\d+$/.test(x.num) ? " · nº " + x.num : x.num ? " · " + x.num : "");
+const pessoa = n => bPeople.find(p => p.nome === n) || { nome: n, unidade: "", categoria: "" };
+const lado = n => { const u = (pessoa(n).unidade || "").toLowerCase(); return !u ? "" : MASC.includes(u) ? "M" : "F"; };
+const ondeEsta = n => barr.find(x => x.ocupantes.includes(n));
+const TENT_IC = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L2 20h20L12 3z"/><path d="M12 3v17"/><path d="M12 20l-4-7"/></svg>';
+async function loadBarr(){ const j = await api("barracas"); barr = j.barracas || []; bPeople = j.pessoas || []; renderBarr(); }
+function renderBarr(){
+  const div = barr.filter(x => x.uso !== "Reservada");
+  const aloc = new Set(); div.forEach(x => x.ocupantes.forEach(n => aloc.add(n)));
+  const sem = bPeople.filter(p => !aloc.has(p.nome));
+  const prontos = div.filter(x => x.situacao !== "Pendência").reduce((a,x) => a + x.cap, 0);
+  const todos = div.reduce((a,x) => a + x.cap, 0);
+  const total = bPeople.length || 1;
+  $("bAloc").textContent = aloc.size; $("bSem").textContent = sem.length; $("bVagas").textContent = prontos;
+  $("bBar").style.width = Math.min(100, aloc.size / total * 100) + "%";
+  const pend = barr.filter(x => x.situacao === "Pendência");
+  let al = "";
+  if (prontos < bPeople.length) al += `<div class="alert">Com as barracas prontas há ${prontos} lugares para ${bPeople.length} pessoas: faltam ${bPeople.length - prontos}.${pend.length ? ` Consertando ${pend.length === 1 ? "a barraca com pendência" : `as ${pend.length} barracas com pendência`}, ficam ${todos} lugares.` : ""}</div>`;
+  else if (!sem.length) al += `<div class="alert ok">Todo mundo já tem barraca.</div>`;
+  $("bAlert").innerHTML = al;
+  $("bList").innerHTML = barr.map(x => {
+    const res = x.uso === "Reservada", pendente = x.situacao === "Pendência";
+    const seats = Array.from({ length: Math.max(x.cap, x.ocupantes.length) }, (_, i) => `<i class="${i < x.ocupantes.length ? "on" : ""}"></i>`).join("");
+    const lados = new Set(x.ocupantes.map(lado).filter(Boolean));
+    return `<li><button type="button" data-row="${x.row}"><div class="hd"><span class="ic">${TENT_IC}</span><span class="nm">${esc(tentName(x))}<small>${res ? esc(x.obs || "Reservada") : `${x.ocupantes.length} de ${x.cap} ${x.cap === 1 ? "lugar" : "lugares"}`}</small></span><span class="pill ${res ? "res" : pendente ? "no" : "ok"}">${res ? "Reservada" : pendente ? "Pendência" : "Completa"}</span></div>${res ? "" : `<div class="seats">${seats}</div><div class="occ">${x.ocupantes.length ? x.ocupantes.map(n => `<span>${esc(curto(n))}</span>`).join("") : '<span class="none">Ninguém ainda · toque para escolher</span>'}</div>`}${pendente && x.falta ? `<div class="miss">Falta: ${esc(x.falta)}</div>` : ""}${lados.size > 1 ? '<div class="mix">Atenção: unidades masculinas e femininas na mesma barraca.</div>' : ""}${x.ocupantes.length > x.cap && !res ? '<div class="mix">Acima da capacidade.</div>' : ""}</button></li>`;
+  }).join("") || '<li class="empty">Nenhuma barraca na aba App Barracas.</li>';
+  $("bNoT").hidden = !sem.length; $("bNo").parentElement.hidden = !sem.length;
+  const ord = sem.slice().sort((a,b) => (a.unidade || "").localeCompare(b.unidade || "", "pt-BR") || a.nome.localeCompare(b.nome, "pt-BR"));
+  $("bNo").innerHTML = ord.map(p => `<li><span>${esc(tc(p.nome))}</span><small>${esc(p.unidade || p.categoria)}</small></li>`).join("");
+}
+function drawOcc(){
+  $("bOcc").innerHTML = bOcc.length ? bOcc.map((n,i) => `<div><span>${esc(tc(n))}</span><small>${esc(pessoa(n).unidade)}</small><button type="button" data-i="${i}" aria-label="Tirar ${esc(tc(n))}">×</button></div>`).join("") : '<small class="muted">Ninguém nesta barraca.</small>';
+  const outros = bPeople.filter(p => !bOcc.includes(p.nome));
+  const livres = outros.filter(p => !ondeEsta(p.nome)), ocupados = outros.filter(p => ondeEsta(p.nome) && ondeEsta(p.nome).row !== bSel.row);
+  const opt = p => `<option value="${esc(p.nome)}">${esc(tc(p.nome))}${p.unidade ? " · " + esc(p.unidade) : ""}</option>`;
+  const optO = p => `<option value="${esc(p.nome)}">${esc(tc(p.nome))} (está na ${esc(tentName(ondeEsta(p.nome)))})</option>`;
+  $("bAdd").innerHTML = '<option value="">+ Adicionar pessoa…</option>' + (livres.length ? `<optgroup label="Sem barraca">${livres.map(opt).join("")}</optgroup>` : "") + (ocupados.length ? `<optgroup label="Trocar de barraca">${ocupados.map(optO).join("")}</optgroup>` : "");
+  const c = bSel.cap; $("bCap").textContent = `${bOcc.length} de ${c} ${c === 1 ? "lugar" : "lugares"}` + (bOcc.length > c ? " · acima da capacidade" : "");
+}
+function drawFalta(){ $("bFaltaF").hidden = (document.querySelector("input[name=bst]:checked") || {}).value !== "Pendência"; }
+function openBarr(x){
+  bSel = x; bOcc = x.ocupantes.slice();
+  $("bName").textContent = tentName(x); $("bSub").textContent = x.obs || (x.uso === "Reservada" ? "Reservada" : "Toque no × para tirar alguém.");
+  document.querySelectorAll("input[name=bst]").forEach(i => i.checked = i.value === x.situacao);
+  $("bFalta").value = x.falta || ""; drawFalta(); drawOcc();
+  $("bSheetBg").hidden = false; document.body.style.overflow = "hidden";
+}
+function closeBarr(){ $("bSheetBg").hidden = true; document.body.style.overflow = ""; }
+$("bList").addEventListener("click", e => { const b = e.target.closest("button[data-row]"); if (b) openBarr(barr.find(x => x.row == b.dataset.row)); });
+$("bOcc").addEventListener("click", e => { const b = e.target.closest("button[data-i]"); if (!b) return; bOcc.splice(+b.dataset.i, 1); drawOcc(); });
+$("bAdd").addEventListener("change", e => { const n = e.target.value; if (n && !bOcc.includes(n)) bOcc.push(n); drawOcc(); });
+document.querySelectorAll("input[name=bst]").forEach(i => i.addEventListener("change", drawFalta));
+$("bClose").addEventListener("click", closeBarr);
+$("bSheetBg").addEventListener("click", e => { if (e.target === $("bSheetBg")) closeBarr(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("bSheetBg").hidden) closeBarr(); });
+$("bForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const st = (document.querySelector("input[name=bst]:checked") || {}).value || "Completa";
+  const b = $("bGo"); b.disabled = true; b.textContent = "Salvando…";
+  try {
+    await api("barraca", { row: bSel.row, ocupantes: bOcc, situacao: st, falta: $("bFalta").value.trim() }, true);
+    closeBarr(); toast(`${tentName(bSel)} salva.`); await loadBarr();
+  } catch (err) { toast(err.message, true); }
+  finally { b.disabled = false; b.textContent = "Salvar"; }
+});
+
+/* ---------- PROVAS ---------- */
+async function loadProvas(){
+  const j = await api("provas"), it = j.itens || [], cr = j.cronograma || [];
+  const pv = it.filter(x => /^prova/i.test(x.tipo)), pt = it.filter(x => /^porta/i.test(x.tipo)), co = it.filter(x => /^coord/i.test(x.tipo)), nt = it.filter(x => /^nota/i.test(x.tipo));
+  $("prList").innerHTML = pv.map(x => `<li class="pv"><span class="code">${esc(x.codigo || "•")}</span><div><b>${esc(x.nome)}</b>${x.descricao ? `<small>${esc(x.descricao)}</small>` : ""}<div class="who">${x.responsaveis.map(r => `<span>${esc(r)}</span>`).join("")}</div></div></li>`).join("") || '<li class="muted">Nenhuma prova na aba App Provas.</li>';
+  $("prDoorsCard").hidden = !pt.length;
+  $("prDoors").innerHTML = pt.map(x => `<li><span>${esc(x.nome)}</span><b>${esc(x.responsaveis.join(", "))}</b></li>`).join("");
+  $("prCoordCard").hidden = !co.length && !nt.length;
+  $("prCoord").innerHTML = co.map(x => `<div><span>${esc(x.nome)}</span><b>${esc(x.responsaveis.join(", "))}</b></div>`).join("");
+  $("prNotes").innerHTML = nt.map(x => `<p class="note">${esc(x.nome)}</p>`).join("");
+  const hoje = today(), ens = cr.filter(x => x.tipo === "Ensaio");
+  $("ens").innerHTML = ens.map(x => { const d = toDate(x.data); return `<span class="${x.data && x.data < hoje ? "past" : ""}">${d ? WD[d.getDay()] + " " + dm(x.data) : "a confirmar"}</span>`; }).join("") || '<span>Nenhum ensaio marcado</span>';
+  const sa = cr.find(x => x.tipo === "Saída"), ca = cr.find(x => /caminh/i.test(x.evento));
+  $("prSaida").textContent = sa ? `Saída para o Campori: ${WDL[toDate(sa.data).getDay()]}, ${dm(sa.data)}${sa.hora ? ", às " + sa.hora.replace(":", "h") : ""}${ca && ca.hora ? ` (carregar o caminhão às ${ca.hora.replace(":", "h")})` : ""}.` : "";
+}
 
 /* ---------- início ---------- */
-function boot(){ const h = location.hash.slice(1); go(TITLES[h] ? h : "lancar"); }
+function boot(){ const h = location.hash.slice(1); go(TITLES[h] ? h : "inicio"); }
 if (!API || API.indexOf("http") !== 0) { boot(); toast("Falta configurar a URL do Apps Script no config.js.", true); }
 else if (!PIN) showGate();
 else boot();
