@@ -456,6 +456,7 @@ fieldset.f{border:0;margin:0 0 14px;padding:0}
 .mlist .flags i.ok{background:var(--okbg);color:var(--ok)}
 /* credencial em tela cheia */
 .cred-bg{position:fixed;inset:0;z-index:70;background:#0B1638;overflow-y:auto;padding:calc(var(--safe-t) + 10px) 14px calc(var(--safe-b) + 18px);display:flex;flex-direction:column;align-items:center}
+.cred-bg>*{flex-shrink:0}
 .cred-top{width:100%;max-width:420px;display:flex;align-items:center;gap:8px;color:#fff;margin-bottom:10px}
 .cred-top .ct{flex:1;text-align:center;font-size:13px;color:#c9d2ea;font-weight:600}
 .cred{width:100%;max-width:420px;background:#fff;color:#141a2b;border-radius:22px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.45);touch-action:pan-y}
@@ -472,7 +473,17 @@ fieldset.f{border:0;margin:0 0 14px;padding:0}
 .cred-i div{background:#eef2fa;border-radius:10px;padding:6px 8px}
 .cred-i span{display:block;font-size:10px;font-weight:700;color:#5a6275;text-transform:uppercase;letter-spacing:.04em}
 .cred-i b{font-size:13px;overflow-wrap:anywhere}
-.cred-qr{width:min(72vw,290px);aspect-ratio:1;margin:0 auto;background:#fff;display:grid;place-items:center;border-radius:12px;border:1px solid #d5dceb;padding:6px}
+.cred-qr{width:clamp(170px,calc(100vh - 440px),min(72vw,290px));width:clamp(170px,calc(100dvh - 440px),min(72vw,290px));aspect-ratio:1;margin:0 auto;background:#fff;display:grid;place-items:center;border-radius:12px;border:1px solid #d5dceb;padding:6px}
+.cred-qr.tap{cursor:zoom-in;position:relative}
+.cred-qr.tap::after{content:"Toque para ampliar";position:absolute;left:50%;bottom:-24px;transform:translateX(-50%);font-size:11px;font-weight:700;color:#5a6275;white-space:nowrap}
+.cred-qr.tap+.cred-tip{margin-top:30px}
+.qrf{position:fixed;inset:0;z-index:85;background:#fff;color:#141a2b;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:calc(var(--safe-t) + 16px) 16px calc(var(--safe-b) + 16px);text-align:center}
+.qrf-q{width:min(92vw,calc(100vh - 230px),560px);aspect-ratio:1}
+.qrf-q svg,.qrf-q img{width:100%;height:100%;display:block;image-rendering:pixelated;object-fit:contain}
+.qrf b{font:800 clamp(18px,5.5vw,26px)/1.2 Montserrat,sans-serif}
+.qrf span{font-size:14px;color:#5a6275}
+.qrf button{position:absolute;top:calc(var(--safe-t) + 12px);right:14px;width:48px;height:48px;border-radius:14px;border:0;background:#eef2fa;color:#141a2b;font-size:26px;cursor:pointer}
+.qrf small{font-size:12px;color:#5a6275}
 .cred-qr svg,.cred-qr img{width:100%;height:100%;display:block;image-rendering:pixelated;object-fit:contain}
 .cred-qr.none{border:2px dashed #d5dceb;color:#5a6275;font-size:14px;font-weight:600;padding:20px}
 .cred-tip{font-size:12px;color:#5a6275;margin:10px 0 0}
@@ -529,7 +540,7 @@ fieldset.f{border:0;margin:0 0 14px;padding:0}
         <div><span>Unidade</span><b id="credU">–</b></div>
         <div><span>Código</span><b id="credI">–</b></div>
       </div>
-      <div class="cred-qr" id="credQ"></div>
+      <div class="cred-qr" id="credQ" role="button" tabindex="0" aria-label="Ampliar o QR Code"></div>
       <p class="cred-tip" id="credTip">Aumente o brilho da tela para a leitura.</p>
     </div>
   </article>
@@ -538,6 +549,14 @@ fieldset.f{border:0;margin:0 0 14px;padding:0}
     <button class="btn" type="button" id="credClose">Fechar</button>
   </div>
   <p class="cred-off" id="credOff" hidden>Sem internet: mostrando a cópia salva no celular.</p>
+</div>
+
+<div class="qrf" id="qrf" hidden role="dialog" aria-modal="true" aria-labelledby="qrfN">
+  <button type="button" id="qrfX" aria-label="Fechar">×</button>
+  <div class="qrf-q" id="qrfQ"></div>
+  <b id="qrfN"></b>
+  <span id="qrfC"></span>
+  <small>Aumente o brilho da tela · toque em qualquer lugar para fechar</small>
 </div>
 
 <div class="sheet-bg" id="mSheetBg" hidden>
@@ -1088,6 +1107,7 @@ async function drawCred(m, isOff){
   else if (m.qrImg) { Q.className = "cred-qr"; Q.innerHTML = `<img src="${m.qrImg}" alt="QR Code">`; }
   else if (m.temQR && !isOff) { Q.className = "cred-qr none"; Q.textContent = "Carregando QR Code…"; }
   else { Q.className = "cred-qr none"; Q.textContent = "QR Code ainda não cadastrado. Toque em Editar dados para enviar."; }
+  Q.classList.toggle("tap", !!(m.qrTexto || m.qrImg)); credAtual = m;
   $("credTip").hidden = !(m.qrTexto || m.qrImg);
   $("credOff").hidden = !isOff;
 }
@@ -1102,6 +1122,18 @@ async function openCred(i){
   try { const j = await api("membro", { row: base.row }); if (credIdx !== i) return; await drawCred(j.membro, false); if (off) saveOne(j.membro); mSel = j.membro; }
   catch (err) { if (credIdx !== i) return; if (off) { await drawCred(off, true); mSel = off; } else if (err.code !== "pin") toast(err.message, true); }
 }
+let credAtual = null, wakeLock = null;
+async function openQRF(){
+  const m = credAtual; if (!m || !(m.qrTexto || m.qrImg)) return;
+  $("qrfQ").innerHTML = m.qrTexto ? await qrSvg(m.qrTexto) : `<img src="${m.qrImg}" alt="QR Code">`;
+  $("qrfN").textContent = m.nome; $("qrfC").textContent = [m.cargo || m.categoria, m.id].filter(Boolean).join(" · ");
+  $("qrf").hidden = false;
+  try { if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen"); } catch (e) {}
+}
+function closeQRF(){ $("qrf").hidden = true; try { wakeLock && wakeLock.release(); } catch (e) {} wakeLock = null; }
+$("credQ").addEventListener("click", openQRF);
+$("credQ").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openQRF(); } });
+$("qrf").addEventListener("click", closeQRF);
 function closeCred(){ $("credBg").hidden = true; credIdx = -1; document.body.style.overflow = ""; }
 $("credX").addEventListener("click", closeCred); $("credClose").addEventListener("click", closeCred);
 $("credPrev").addEventListener("click", () => credIdx > 0 && openCred(credIdx - 1));
@@ -1109,7 +1141,7 @@ $("credNext").addEventListener("click", () => credIdx < credList.length - 1 && o
 { let sx = null; const c = $("cred");
   c.addEventListener("touchstart", e => { sx = e.touches[0].clientX; }, { passive: true });
   c.addEventListener("touchend", e => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 60) $(dx < 0 ? "credNext" : "credPrev").click(); }, { passive: true }); }
-document.addEventListener("keydown", e => { if ($("credBg").hidden || !$("mSheetBg").hidden) return; if (e.key === "Escape") closeCred(); if (e.key === "ArrowRight") $("credNext").click(); if (e.key === "ArrowLeft") $("credPrev").click(); });
+document.addEventListener("keydown", e => { if (!$("qrf").hidden) { if (e.key === "Escape") closeQRF(); return; } if ($("credBg").hidden || !$("mSheetBg").hidden) return; if (e.key === "Escape") closeCred(); if (e.key === "ArrowRight") $("credNext").click(); if (e.key === "ArrowLeft") $("credPrev").click(); });
 
 // edição
 function fileImage(file){ return new Promise((res, rej) => { const u = URL.createObjectURL(file); const im = new Image(); im.onload = () => { URL.revokeObjectURL(u); res(im); }; im.onerror = () => { URL.revokeObjectURL(u); rej(new Error("Não consegui abrir essa imagem.")); }; im.src = u; }); }
