@@ -1,9 +1,9 @@
 // Luminar DSA — cache para abrir o app sem internet
-const CACHE = "luminar-v11";
+const CACHE = "luminar-v12";
 const TILES = "luminar-tiles-v1";
 const SHELL = ["./", "index.html", "config.js", "logo.jpg", "icon-180.png", "icon-192.png", "icon-512.png", "manifest.webmanifest", "vendor/qrcode.js", "vendor/jsqr.js", "vendor/leaflet/leaflet.js", "vendor/leaflet/leaflet.css"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
-self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== TILES).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== TILES && k !== "luminar-auth").map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== "GET") return;
@@ -18,4 +18,27 @@ self.addEventListener("fetch", e => {
     e.respondWith(caches.match(req).then(r => r || fetch(req).then(n => { const c = n.clone(); caches.open(CACHE).then(x => x.put(req, c)); return n; })));
   }
   // chamadas ao Apps Script passam direto
+});
+
+// Notificações dos avisos da direção. O aviso chega sem conteúdo; o app busca o último aviso com a sessão salva.
+self.addEventListener("push", e => {
+  e.waitUntil((async () => {
+    let titulo = "Luminar DSA", corpo = "Novo aviso da direção. Toque para abrir.";
+    try {
+      const c = await caches.open("luminar-auth"), u = k => new URL(k, self.registration.scope).href;
+      const tk = await (await c.match(u("tk-luminar"))).text(), api = await (await c.match(u("api-luminar"))).text();
+      const r = await fetch(api + "?" + new URLSearchParams({ action: "avisoPush", tk }));
+      const j = await r.json();
+      if (j.ok && j.aviso) { titulo = j.aviso.titulo || titulo; corpo = j.aviso.mensagem || corpo; }
+    } catch (err) {}
+    await self.registration.showNotification(titulo, { body: corpo, icon: "icon-192.png", badge: "icon-192.png", tag: "aviso-luminar", renotify: true, data: { url: "./#avisos" } });
+  })());
+});
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  const url = new URL("./#avisos", self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(cs => {
+    for (const c of cs) { if ("focus" in c) { if ("navigate" in c) c.navigate(url).catch(() => {}); return c.focus(); } }
+    return self.clients.openWindow(url);
+  }));
 });

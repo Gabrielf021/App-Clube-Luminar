@@ -100,24 +100,47 @@ fieldset.f{border:0;margin:0 0 14px;padding:0}
 .gate p{color:#c9d2ea;font-size:14px;margin:0 0 20px}
 .gate input{width:100%;min-height:56px;border-radius:14px;border:2px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font:800 26px Montserrat,sans-serif;text-align:center;letter-spacing:10px;margin-bottom:12px}
 .gate input:focus{outline:3px solid var(--gold);outline-offset:1px}
-.gate .msg{min-height:22px;color:#ffb4ab;font-size:14px;font-weight:600;margin-top:10px}
+.gate .msg{min-height:22px;color:#ffb4ab;font-size:14px;font-weight:600;margin:10px auto 0;background:none;border:0;padding:0;max-width:none}
+.gate-help{font-size:13px!important;color:#aeb8d4!important;margin:14px 0 0!important}
 </style>
 <div class="gate" id="gate" hidden>
   <form class="box" id="gateForm" novalidate>
     <img src="logo.jpg" alt="Logotipo do Clube Luminar" width="96" height="96">
     <h1>Luminar DSA</h1>
-    <p id="gateTxt">Digite o PIN da diretoria para entrar.</p>
-    <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" aria-label="PIN" maxlength="12">
+    <p id="gateTxt">Digite o seu PIN pessoal para entrar.</p>
+    <input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="current-password" aria-label="PIN pessoal" maxlength="8">
     <button class="btn" id="gateGo" type="submit">Entrar</button>
     <div class="msg" id="gateMsg" role="alert"></div>
+    <p class="gate-help">Cada pessoa da diretoria tem o próprio PIN. Não sabe o seu? Peça a um diretor.</p>
   </form>
+</div>
+<div class="gate" id="bio" hidden>
+  <div class="box">
+    <img src="logo.jpg" alt="Logotipo do Clube Luminar" width="96" height="96">
+    <h1 id="bioN">Olá!</h1>
+    <p id="bioTx">Use o Face ID para abrir o app.</p>
+    <button class="btn" id="bioGo" type="button">Entrar com Face ID</button>
+    <div class="msg" id="bioMsg" role="alert"></div>
+    <button class="linkb" id="bioPin" type="button" style="color:#c9d2ea;margin-top:8px">Entrar com o PIN</button>
+  </div>
+</div>
+<div class="sheet-bg" id="contaBg" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="contaN">
+    <div class="grab"></div>
+    <div class="conta-h"><span class="av" id="contaAv"></span><div><h3 id="contaN">–</h3><p class="sub" id="contaC" style="margin:0"></p></div></div>
+    <div class="sharebox"><div class="tx"><b>Notificações da direção</b><span id="contaPushSt">Verificando…</span></div><label class="sw"><input type="checkbox" id="contaPush" aria-label="Receber notificações"><span></span></label></div>
+    <div class="sharebox" id="contaBioBox" hidden><div class="tx"><b id="contaBioT">Entrar com Face ID</b><span id="contaBioSt"></span></div><label class="sw"><input type="checkbox" id="contaBio" aria-label="Entrar com biometria"><span></span></label></div>
+    <p class="note" id="contaIos" hidden>No iPhone, as notificações só funcionam com o app instalado: no Safari, toque em Compartilhar › Adicionar à Tela de Início e abra o Luminar DSA pelo ícone.</p>
+    <button class="btn ghost" id="logout" type="button">Sair deste celular</button>
+    <button class="linkb muted" id="contaX" type="button" style="width:100%;margin-top:6px">Fechar</button>
+  </div>
 </div>
 
 <header class="top">
   <img src="logo.jpg" alt="" width="44" height="44">
   <div class="t"><h1 id="title">Luminar DSA</h1><p>Clube Luminar · Campori DSA</p></div>
   <button class="iconbtn" id="refresh" aria-label="Atualizar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
-  <button class="iconbtn" id="logout" aria-label="Sair e trocar PIN"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></button>
+  <button class="iconbtn" id="contaBtn" aria-label="Minha conta"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg></button>
 </header>
 
 <main class="wrap">
@@ -175,12 +198,19 @@ fieldset.f{border:0;margin:0 0 14px;padding:0}
     <p class="when" id="iWhen">&nbsp;</p>
   </div>
   <div class="card"><div class="next" id="iNext"><div class="skel" style="grid-column:1/-1"></div></div></div>
-  <div class="tiles">
+  <div class="card aviso-card" id="iAviso" hidden role="button" tabindex="0"></div>
+  <div class="dica" id="iDica" hidden><div id="iDicaT"></div><button type="button" id="iDicaGo">Ativar</button><button type="button" class="x" id="iDicaX" aria-label="Dispensar">×</button></div>
+  <div class="tiles" id="iEq" hidden>
+    <button class="tile" type="button" data-go="checklist"><span>Minha mochila</span><b id="tMoc">–</b><div class="track"><i id="tMocB"></i></div><em id="tMocF">&nbsp;</em></button>
+    <button class="tile" type="button" data-go="unidade" id="iEqUn"><span id="tUnL">Minha unidade</span><b id="tUnQ">–</b><em id="tUnF">&nbsp;</em></button>
+  </div>
+  <div class="tiles" id="iDir">
     <button class="tile" type="button" data-go="painel"><span>Arrecadado</span><b id="tPago">–</b><div class="track"><i id="tBar"></i></div><em id="tPct">&nbsp;</em></button>
     <button class="tile" type="button" data-go="painel" id="tSemT"><span>Sem nenhum pagamento</span><b id="tSem">–</b><em id="tQuit">&nbsp;</em></button>
     <button class="tile" type="button" data-go="camisetas" id="tCamT"><span>Camisetas pagas</span><b id="tCam">–</b><em id="tCamF">&nbsp;</em></button>
     <button class="tile" type="button" data-go="barracas" id="tBarT"><span>Sem barraca</span><b id="tBarr">–</b><em id="tBarF">&nbsp;</em></button>
   </div>
+  <div class="atalhos" id="iAtalhos"></div>
   <button class="tile wide" type="button" data-go="provas"><span>Provas DSA</span><b class="wt">Responsáveis, portas e ensaios</b><em>Toque para abrir ›</em></button>
   <div class="card"><h2>Cronograma até o Campori</h2><ul class="tl" id="iTl"><li><div class="skel" style="grid-column:1/-1"></div></li></ul></div>
 </section>
@@ -538,7 +568,7 @@ fieldset.f{border:0;margin:0 0 14px;padding:0}
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pplTitle">
     <div class="grab"></div>
     <h3 id="pplTitle">Achar alguém</h3>
-    <div class="f" style="margin-bottom:0"><label for="pplEu">Quem é você?</label><select id="pplEu"><option value="">Escolha o seu nome…</option></select></div>
+    <p class="sub" id="pplEuTx"></p>
     <div class="sharebox">
       <div class="tx"><b>Compartilhar minha localização</b><span id="pplShareSt">Desligado. Só aparece enquanto o app está aberto.</span></div>
       <label class="sw"><input type="checkbox" id="pplShare" aria-label="Compartilhar minha localização"><span></span></label>
@@ -734,15 +764,173 @@ fieldset.f{border:0;margin:0 0 14px;padding:0}
   <p class="empty">Para mudar responsáveis ou datas, edite as abas App Provas e App Cronograma da planilha.</p>
 </section>
 
+
+<!-- ===== TELAS DA DIRETORIA (v16) ===== -->
+<style>
+.atalhos{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:10px;margin-bottom:14px}
+.atalho{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:#fff;border-radius:16px;padding:12px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:700 12.5px Inter,sans-serif;cursor:pointer;min-height:84px;text-align:center}
+.atalho svg{width:26px;height:26px;color:var(--gold)}
+.atalho:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.aviso-card{border-left:6px solid var(--gold);cursor:pointer}
+.aviso-card small{display:block;font:700 11px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.aviso-card b{display:block;font:800 16px/1.3 Montserrat,sans-serif;margin:4px 0 2px}
+.aviso-card p{margin:0;font-size:14px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.aviso-card em{display:block;font-style:normal;font-size:12px;color:var(--muted);margin-top:6px}
+.dica{display:flex;align-items:center;gap:12px;background:rgba(245,197,24,.12);border:1px solid rgba(245,197,24,.45);color:#fff;border-radius:16px;padding:12px 14px;margin-bottom:14px;font-size:14px}
+.dica div{flex:1}.dica b{display:block}
+.dica button{border:0;border-radius:10px;background:var(--gold);color:var(--navy);font:800 13px Montserrat,sans-serif;padding:0 12px;min-height:40px;cursor:pointer;flex:none}
+.dica .x{background:transparent;color:#c9d2ea;font-size:20px;padding:0 6px}
+.un-top{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.un-top small{font-size:12px;font-weight:600}
+.un-sel{min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--soft);color:var(--ink);padding:0 10px;font:700 14px Inter,sans-serif;max-width:58%}
+.un-kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.un-kpi div{background:var(--soft);border-radius:12px;padding:8px 10px}
+.un-kpi b{display:block;font:800 19px Montserrat,sans-serif;white-space:nowrap}
+.un-kpi span{font-size:11px;color:var(--muted);font-weight:600}
+.ulist{list-style:none;margin:0 0 14px;padding:0;display:flex;flex-direction:column;gap:8px}
+.ulist>li{background:var(--paper);color:var(--ink);border-radius:14px;padding:10px 12px;display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px 12px;align-items:center}
+.ulist .tag{grid-row:span 2}
+.ulist .pills{display:flex;flex-wrap:wrap;gap:4px}
+.pill.mid{background:#fff3cc;color:#6b5200}
+@media (prefers-color-scheme:dark){.pill.mid{background:#3a3012;color:#ffe27a}}
+.chk{list-style:none;margin:0 0 12px;padding:0}
+.chk label{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px;cursor:pointer;min-height:48px}
+.chk li:last-child label{border-bottom:0}
+.chk input{width:24px;height:24px;accent-color:#17703b;flex:none;margin:0}
+.chk small{display:block;font-size:12px;color:var(--muted)}
+#ckGrupos .chk input:checked+span{color:var(--muted);text-decoration:line-through}
+.meals{list-style:none;margin:0 0 14px;padding:0;display:flex;flex-direction:column;gap:10px}
+.meals li{background:var(--paper);color:var(--ink);border-radius:16px;padding:14px 16px}
+.meals .mh{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.meals .mh b{font:800 16px Montserrat,sans-serif}
+.meals .mh span{font:700 13px Inter,sans-serif;color:var(--muted)}
+.meals p{margin:6px 0 0;font-size:15px}
+.meals p.tbd{color:var(--muted);font-style:italic}
+.meals small{display:block;margin-top:6px;font-size:12px;color:var(--muted)}
+.mk-s{width:34px;height:34px;border-radius:10px;color:#fff;display:grid;place-items:center;font:800 11px Inter,sans-serif;flex:none}
+.avs{list-style:none;margin:0;padding:0}
+.av-it .av-h{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.av-it b{font:800 16px/1.3 Montserrat,sans-serif}
+.av-it p{margin:6px 0 8px;font-size:15px;overflow-wrap:anywhere}
+.av-it small{font-size:12px;color:var(--muted)}
+.f textarea{font:16px/1.45 Inter,sans-serif;min-height:96px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);width:100%;resize:vertical}
+.f textarea:focus{outline:3px solid var(--gold);outline-offset:1px;border-color:var(--navy)}
+.acs{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.ac-it{background:var(--paper);color:var(--ink);border-radius:14px;padding:12px}
+.ac-h{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center}
+.ac-r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:10px}
+.ac-r select{min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--soft);color:var(--ink);padding:0 10px;font:700 14px Inter,sans-serif}
+.ac-pin{min-height:44px;border-radius:12px;border:1.5px dashed var(--line);background:transparent;color:var(--ink);font:800 16px Montserrat,sans-serif;letter-spacing:.12em;padding:0 12px;cursor:pointer;min-width:120px}
+.ac-a{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.ac-a a,.ac-a button{flex:1 1 140px;display:inline-flex;align-items:center;justify-content:center;min-height:42px;border-radius:12px;font:700 13px Inter,sans-serif;text-decoration:none;cursor:pointer;border:0}
+.ac-a a{background:#1f7a45;color:#fff}
+.ac-a button{background:var(--soft);color:var(--ink)}
+.conta-h{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.conta-h .av{width:56px;height:56px;border-radius:14px;flex:none}
+#v-cracha .cred{margin:0 auto}
+</style>
+
+<section id="v-unidade" class="view" hidden>
+  <div class="card">
+    <div class="un-top"><div><small class="muted" id="uLbl">Minha unidade</small><h2 id="uNome" style="margin:0">–</h2></div><select id="uSel" class="un-sel" aria-label="Escolher unidade" hidden></select></div>
+    <div class="un-kpi"><div><b id="uQuit">–</b><span>quitados</span></div><div><b id="uCam">–</b><span>com camiseta paga</span></div><div><b id="uBar">–</b><span>com barraca</span></div></div>
+  </div>
+  <div class="filters" role="group" aria-label="Filtro"><button data-uf="all" aria-pressed="true">Todos</button><button data-uf="pend" aria-pressed="false">Com pendência</button></div>
+  <ul class="ulist" id="uList"><li><div class="skel" style="grid-column:1/-1"></div></li></ul>
+  <div class="card" id="uChCard" hidden><h2 id="uChT">Presença</h2><p class="note" id="uChSub" style="margin:-6px 0 8px"></p><ul class="chk" id="uCh"></ul><button class="btn" id="uChGo" type="button">Salvar chamada</button></div>
+  <div class="card" id="uResCard" hidden><h2>Presença por unidade</h2><ul class="doors" id="uRes"></ul></div>
+  <p class="empty">Pagamento aparece só como situação, sem valores. Dados das abas App Membros, Geral, camisetas e App Barracas.</p>
+</section>
+
+<section id="v-evento" class="view" hidden>
+  <div class="filters" id="evDias" role="group" aria-label="Dia do evento"></div>
+  <div class="card"><h2 id="evT">Programação</h2><ul class="tl" id="evList"><li><div class="skel" style="grid-column:1/-1"></div></li></ul></div>
+  <div class="card"><h2>Lugares no parque</h2><ul class="plist" id="evPts"></ul><button class="btn" type="button" data-go="mapa" style="margin-top:12px">Abrir o mapa</button></div>
+  <p class="empty">A programação vem da aba App Evento e os lugares, do mapa. Depois de aberta uma vez, funciona sem internet.</p>
+</section>
+
+<section id="v-cozinha" class="view" hidden>
+  <div class="card"><div class="un-kpi" style="margin:0"><div><b id="czP">–</b><span>pessoas inscritas</span></div><div><b id="czR">–</b><span>com restrição</span></div><div><b id="czD">–</b><span>refeições no plano</span></div></div></div>
+  <div class="filters" id="czDias" role="group" aria-label="Dia"></div>
+  <ul class="meals" id="czList"><li><div class="skel"></div></li></ul>
+  <div class="card" id="czRCard" hidden><h2>Restrições alimentares</h2><ul class="doors" id="czRes"></ul><p class="note">Só o tipo e a quantidade, sem nomes nem detalhes de saúde.</p></div>
+  <p class="empty">Cardápio, horários e equipe vêm da aba App Cozinha.</p>
+</section>
+
+<section id="v-checklist" class="view" hidden>
+  <div class="card"><h2>Minha mochila</h2><div class="track"><i id="ckBar"></i></div><p class="note" id="ckCnt">&nbsp;</p></div>
+  <div id="ckGrupos"><div class="card"><div class="skel"></div></div></div>
+  <button class="addp" type="button" id="ckReset">Desmarcar tudo</button>
+  <p class="empty">O que você marca fica salvo só neste celular. A lista vem da aba App Checklist.</p>
+</section>
+
+<section id="v-avisos" class="view" hidden>
+  <div class="card">
+    <div class="sharebox" style="margin:0"><div class="tx"><b>Notificações neste celular</b><span id="avPushSt">Verificando…</span></div><label class="sw"><input type="checkbox" id="avPush" aria-label="Receber notificações dos avisos"><span></span></label></div>
+    <p class="note" id="avIos" hidden>No iPhone, as notificações só funcionam com o app instalado: no Safari, toque em Compartilhar › Adicionar à Tela de Início e abra o Luminar DSA pelo ícone.</p>
+  </div>
+  <form class="card" id="avForm" hidden novalidate>
+    <h2>Enviar aviso</h2>
+    <div class="f"><label for="avTit">Título</label><input id="avTit" maxlength="60" autocomplete="off" placeholder="Ex.: Ensaio confirmado"></div>
+    <div class="f"><label for="avMsg">Mensagem</label><textarea id="avMsg" rows="4" maxlength="500" placeholder="Ex.: Sexta, 19h30, na igreja do Camargo. Tragam o uniforme de atividade."></textarea></div>
+    <fieldset class="f"><legend>Para quem</legend><div class="seg">
+      <label><input type="radio" name="avPara" value="Todos" checked><span>Toda a diretoria</span></label>
+      <label><input type="radio" name="avPara" value="Direção"><span>Só a direção</span></label>
+    </div></fieldset>
+    <button class="btn" id="avGo" type="submit">Enviar aviso e notificação</button>
+  </form>
+  <h2 class="sec-t">Avisos da direção</h2>
+  <ul class="avs" id="avList"><li class="card"><div class="skel"></div></li></ul>
+</section>
+
+<section id="v-acessos" class="view" hidden>
+  <div class="card"><p class="note" style="margin:0">Cada pessoa entra com o próprio PIN. <b>Direção</b> vê o app completo, <b>Diretoria</b> vê o app da diretoria e <b>Apoio</b> vê cozinha, evento e mapa. Gerar um PIN novo desconecta a pessoa dos celulares em que ela já entrou. A aba App Acesso da planilha também pode ser editada.</p></div>
+  <input class="search" id="acQ" type="search" placeholder="Buscar nome…" aria-label="Buscar pessoa" enterkeyhint="search">
+  <ul class="acs" id="acList"><li class="ac-it"><div class="skel"></div></li></ul>
+  <form class="card" id="acForm" novalidate style="margin-top:14px">
+    <h2>Adicionar pessoa</h2>
+    <div class="f"><label for="acNome">Nome</label><input id="acNome" autocomplete="off" placeholder="Ex.: Irmã Lúcia (cozinha)"></div>
+    <div class="row2">
+      <div class="f"><label for="acCargo">Função</label><input id="acCargo" autocomplete="off" placeholder="Ex.: Cozinheira"></div>
+      <div class="f"><label for="acPerfil">Perfil</label><select id="acPerfil"><option>Apoio</option><option>Diretoria</option><option>Direção</option></select></div>
+    </div>
+    <button class="btn" id="acGo" type="submit">Adicionar e gerar PIN</button>
+  </form>
+</section>
+
+<section id="v-cracha" class="view" hidden>
+  <article class="cred" id="mc">
+    <div class="cred-h"><img src="logo.jpg" alt=""><div><b>CLUBE DE DESBRAVADORES LUMINAR</b><span>Campori DSA · credencial do membro</span></div></div>
+    <div class="cred-b">
+      <div class="cred-ph" id="mcPh"></div>
+      <h2 class="cred-n" id="mcN">Carregando…</h2>
+      <span class="cred-c" id="mcC"></span>
+      <div class="cred-i">
+        <div><span>Nascimento</span><b id="mcD">–</b></div>
+        <div><span>Unidade</span><b id="mcU">–</b></div>
+        <div><span>Código</span><b id="mcI">–</b></div>
+      </div>
+      <div class="cred-qr none" id="mcQ" role="button" tabindex="0" aria-label="Ampliar o QR Code"></div>
+      <p class="cred-tip">Aumente o brilho da tela para a leitura.</p>
+    </div>
+  </article>
+  <p class="cred-off" id="mcOff" hidden>Sem internet: mostrando a cópia salva no celular.</p>
+  <p class="empty" style="text-align:center">Foto, QR Code ou dados errados? Peça para a direção corrigir na tela Crachás.</p>
+</section>
+
 </main>
 
 <nav class="nav" role="tablist" aria-label="Seções">
   <button role="tab" data-v="inicio" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>Início</button>
   <button role="tab" data-v="lancar" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M7 15h4"/></svg>Lançar</button>
+  <button role="tab" data-v="unidade" aria-selected="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14.6c1.9.7 3.1 2.5 3.5 5.4"/></svg>Unidade</button>
+  <button role="tab" data-v="cozinha" aria-selected="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11h16v3a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6v-3z"/><path d="M2 11h20"/><path d="M9 7.5c0-1 1-1.5 1-2.5M14 7.5c0-1 1-1.5 1-2.5"/></svg>Cozinha</button>
   <button role="tab" data-v="mapa" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>Mapa</button>
+  <button role="tab" data-v="evento" aria-selected="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Evento</button>
   <button role="tab" data-v="camisetas" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M8 3l-5 3 2 5 3-1v11h8V10l3 1 2-5-5-3c-.5 1.7-2 3-4 3s-3.5-1.3-4-3z"/></svg>Camisetas</button>
   <button role="tab" data-v="barracas" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L2 20h20L12 3z"/><path d="M12 3v17"/><path d="M12 20l-4-7"/></svg>Barracas</button>
   <button role="tab" data-v="crachas" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 3v3h6V3"/><circle cx="12" cy="11" r="2.5"/><path d="M8 17c.7-1.8 2.2-2.7 4-2.7s3.3.9 4 2.7"/></svg>Crachás</button>
+  <button role="tab" data-v="cracha" aria-selected="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 3v3h6V3"/><circle cx="12" cy="11" r="2.5"/><path d="M8 17c.7-1.8 2.2-2.7 4-2.7s3.3.9 4 2.7"/></svg>Crachá</button>
 </nav>
 
 <!-- ===== LACTEA ===== -->
@@ -815,11 +1003,19 @@ const today = () => { const d = new Date(); return d.getFullYear()+"-"+String(d.
 const money = s => { const n = parseFloat(String(s ?? "").replace(/R\$|\s/g,"").replace(/\.(?=\d{3}(\D|$))/g,"").replace(",",".")); return isFinite(n) ? Math.round(n*100)/100 : NaN; };
 const num = s => { const n = money(String(s ?? "").replace("%","")); return isFinite(n) ? n : 0; };
 const brl = n => n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
-let PIN = store.get("luminar_pin") || "";
+let SES = null; try { SES = JSON.parse(store.get("luminar_sessao") || "null"); } catch (e) { SES = null; }
+let TK = (SES && SES.token) || "";
+store.del("luminar_pin");
+const perfil = () => (SES && SES.perfil) || "";
+const ehDirecao = () => perfil() === "Direção";
+const NAV = { "Direção": ["inicio", "lancar", "mapa", "camisetas", "barracas", "crachas"], "Diretoria": ["inicio", "unidade", "mapa", "evento", "cracha"], "Apoio": ["inicio", "cozinha", "mapa", "evento", "cracha"] };
+const PODE = { "Diretoria": ["inicio", "unidade", "mapa", "evento", "cracha", "provas", "cozinha", "checklist", "avisos"], "Apoio": ["inicio", "cozinha", "mapa", "evento", "cracha", "checklist", "avisos", "provas"] };
+const pode = v => ehDirecao() || (PODE[perfil()] || []).includes(v);
+async function tkSW(t){ try { const c = await caches.open("luminar-auth"); const u = k => new URL(k, location.href).href; if (t) { await c.put(u("tk-luminar"), new Response(t)); await c.put(u("api-luminar"), new Response(API)); } else { await c.delete(u("tk-luminar")); } } catch (e) {} }
 
 class ApiError extends Error { constructor(m, code){ super(m); this.code = code; } }
 /* cache local: cada aba aparece na hora com os últimos dados e depois se atualiza */
-const CACHE_ACOES = ["mapa", "inicio", "pagamentos", "painel", "camisetas", "barracas", "provas", "membros"];
+const CACHE_ACOES = ["mapa", "inicio", "pagamentos", "painel", "camisetas", "barracas", "provas", "membros", "unidade", "evento", "cozinha", "checklist", "avisos"];
 let modoCache = false, avisouOffline = false;
 const cacheLer = a => { try { const v = localStorage.getItem("luminar_c_" + a); return v ? JSON.parse(v) : null; } catch (e) { return null; } };
 const cacheGravar = (a, j) => { try { localStorage.setItem("luminar_c_" + a, JSON.stringify(j)); } catch (e) {} };
@@ -830,14 +1026,15 @@ async function api(action, data, post){
   if (!API || API.indexOf("http") !== 0) throw new ApiError("O app ainda não foi ligado ao Apps Script. Edite o arquivo config.js.", "config");
   let res;
   try {
+    const base = action === "login" ? { action } : { action, tk: TK };
     if (post) {
-      res = await fetch(API, { method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body: JSON.stringify(Object.assign({ action, pin: PIN }, data || {})) });
+      res = await fetch(API, { method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body: JSON.stringify(Object.assign(base, data || {})) });
     } else {
-      res = await fetch(API + "?" + new URLSearchParams(Object.assign({ action, pin: PIN }, data || {})));
+      res = await fetch(API + "?" + new URLSearchParams(Object.assign(base, data || {})));
     }
   } catch (e) { throw new ApiError("Sem conexão. Verifique a internet e tente de novo.", "net"); }
   let j; try { j = await res.json(); } catch (e) { throw new ApiError("Resposta inesperada do Apps Script. Confira a implantação.", "bad"); }
-  if (!j.ok) { if (j.code === "pin") showGate("PIN incorreto ou alterado. Digite de novo."); throw new ApiError(j.error || "Erro.", j.code); }
+  if (!j.ok) { if (j.code === "pin" && TK) sairSessao("A sua sessão terminou. Digite o seu PIN de novo."); throw new ApiError(j.error || "Erro.", j.code); }
   if (post) Object.keys(loaded).forEach(k => { if (k !== view) delete loaded[k]; });
   if (cacheavel) cacheGravar(action, j);
   return j;
@@ -850,24 +1047,39 @@ function toast(msg, err, undo){
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, undo ? 9000 : 4000);
 }
 
-/* ---------- PIN ---------- */
+/* ---------- LOGIN ---------- */
 function showGate(msg){ $("gate").hidden = false; const lf = $("lxFab"); if (lf) lf.hidden = true; $("gateMsg").textContent = msg || ""; setTimeout(() => $("pin").focus(), 50); }
+function sairSessao(msg){
+  SES = null; TK = ""; store.del("luminar_sessao"); store.del("luminar_lactea"); cacheLimpar(); tkSW(null);
+  lxMsgs = []; mcAtual = null; uSelU = ""; Object.keys(loaded).forEach(k => delete loaded[k]);
+  try { fecharConta(); } catch (e) {}
+  showGate(msg);
+}
+function entrar(j){
+  SES = { token: j.token, id: j.id, nome: j.nome, cargo: j.cargo, perfil: j.perfil, unidade: j.unidade, temCracha: j.temCracha };
+  TK = j.token; store.set("luminar_sessao", JSON.stringify(SES)); tkSW(TK);
+  cacheLimpar(); Object.keys(loaded).forEach(k => delete loaded[k]);
+  $("gate").hidden = true; $("pin").value = ""; $("lxFab").hidden = false;
+  aplicarPerfil(); boot(); pushReassociar();
+  toast(`Olá, ${primeiro(j.nome)}! Você entrou como ${j.perfil === "Direção" ? "direção" : j.perfil === "Apoio" ? "apoio" : "diretoria"}.`);
+}
 $("gateForm").addEventListener("submit", async e => {
   e.preventDefault();
-  const v = $("pin").value.trim(); if (!v) return;
+  const v = $("pin").value.replace(/\D/g, "");
+  if (v.length < 4) { $("gateMsg").textContent = "Digite o seu PIN (6 números)."; return; }
   const b = $("gateGo"); b.disabled = true; b.textContent = "Entrando…"; $("gateMsg").textContent = "";
-  PIN = v;
-  try { await api("ping"); store.set("luminar_pin", v); $("gate").hidden = true; $("lxFab").hidden = false; $("pin").value = ""; boot(); }
-  catch (err) { PIN = ""; $("gateMsg").textContent = err.message; }
+  try { entrar(await api("login", { pin: v }, true)); }
+  catch (err) { $("gateMsg").textContent = err.message; }
   finally { b.disabled = false; b.textContent = "Entrar"; }
 });
-$("logout").addEventListener("click", () => { store.del("luminar_pin"); store.del("luminar_lactea"); cacheLimpar(); lxMsgs = []; PIN = ""; showGate("Digite o PIN para entrar de novo."); });
+$("logout").addEventListener("click", async () => { const b = $("logout"); b.disabled = true; await desativarPush(); store.del("luminar_bio"); b.disabled = false; sairSessao("Digite o seu PIN pessoal para entrar."); });
 
 /* ---------- navegação ---------- */
-const TITLES = { inicio:"Início", lancar:"Pagamentos", painel:"Painel do Campori", camisetas:"Camisetas", barracas:"Barracas", crachas:"Crachás", provas:"Provas DSA", mapa:"Mapa do Parque" };
+const TITLES = { inicio:"Início", lancar:"Pagamentos", painel:"Painel do Campori", camisetas:"Camisetas", barracas:"Barracas", crachas:"Crachás", provas:"Provas DSA", mapa:"Mapa do Parque", unidade:"Minha unidade", evento:"Campori DSA", cozinha:"Cozinha", checklist:"O que levar", avisos:"Avisos", acessos:"Acessos", cracha:"Meu crachá" };
 let view = "inicio";
 const loaded = {};
 function go(v){
+  if (!TITLES[v] || !pode(v)) v = "inicio";
   view = v;
   const tabV = document.querySelector(`.nav button[data-v="${v}"]`) ? v : "inicio";
   document.querySelectorAll(".nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.v === tabV));
@@ -876,12 +1088,13 @@ function go(v){
   window.scrollTo(0, 0);
   document.body.classList.toggle("no-scroll", v === "mapa");
   if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v);
-  const lf = $("lxFab"); if (lf && PIN) lf.hidden = v === "mapa";
+  const lf = $("lxFab"); if (lf && TK && !travado) lf.hidden = v === "mapa";
   if (v !== "mapa" && typeof pararGPS === "function" && !compartilhando()) pararGPS();
   refresh();
 }
 document.querySelectorAll(".nav button").forEach(b => b.addEventListener("click", () => go(b.dataset.v)));
-const VIEW_ACAO = { mapa: "mapa", inicio: "inicio", lancar: "pagamentos", painel: "painel", camisetas: "camisetas", barracas: "barracas", provas: "provas", crachas: "membros" };
+window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (h && h !== view && TITLES[h] && TK && !travado) go(h); });
+const VIEW_ACAO = { mapa: "mapa", inicio: "inicio", lancar: "pagamentos", painel: "painel", camisetas: "camisetas", barracas: "barracas", provas: "provas", crachas: "membros", unidade: "unidade", evento: "evento", cozinha: "cozinha", checklist: "checklist", avisos: "avisos" };
 function carregarView(v){
   if (v === "inicio") return loadInicio();
   if (v === "lancar") return loadLanc();
@@ -891,16 +1104,24 @@ function carregarView(v){
   if (v === "painel") return loadPainel();
   if (v === "camisetas") return loadCam();
   if (v === "mapa") return loadMapa();
+  if (v === "unidade") return loadUnidade();
+  if (v === "evento") return loadEvento();
+  if (v === "cozinha") return loadCozinha();
+  if (v === "checklist") return loadChecklist();
+  if (v === "avisos") return loadAvisos();
+  if (v === "acessos") return loadAcessos();
+  if (v === "cracha") return loadCracha();
 }
 async function comCache(v){ modoCache = true; try { await carregarView(v); } finally { modoCache = false; } }
 let refreshSeq = 0;
 async function refresh(){
   const v = view, acao = VIEW_ACAO[v], seq = ++refreshSeq;
   const r = $("refresh"); r.classList.add("spin");
-  const salvo = acao ? cacheLer(acao) : null;
+  const salvo = acao && !(v === "unidade" && uSelU) ? cacheLer(acao) : null;
   try {
     if (salvo) { try { await comCache(v); loaded[v] = true; } catch (e) {} }   // 1) mostra na hora o que já estava salvo
     if (!acao) { await carregarView(v); loaded[v] = true; return; }
+    if (v === "unidade" && uSelU) { await carregarView(v); loaded[v] = true; return; }
     const novo = await api(acao);                                             // 2) busca a versão nova
     avisouOffline = false;
     if (!salvo || JSON.stringify(novo) !== JSON.stringify(salvo)) {            // 3) redesenha só se mudou
@@ -915,7 +1136,13 @@ async function refresh(){
   finally { if (seq === refreshSeq) r.classList.remove("spin"); }
 }
 $("refresh").addEventListener("click", refresh);
-document.addEventListener("visibilitychange", () => { if (!document.hidden && PIN) { Object.keys(loaded).forEach(k => delete loaded[k]); refresh(); } });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { saiuEm = Date.now(); return; }
+  if (!TK) return;
+  if (bioAtivo() && saiuEm && Date.now() - saiuEm > 5 * 60 * 1000 && !travado) { travar(); return; }
+  if (travado) return;
+  Object.keys(loaded).forEach(k => delete loaded[k]); refresh();
+});
 
 /* ---------- LANÇAR ---------- */
 let inscritos = [], picked = [], lancs = [], editRow = null;
@@ -1104,6 +1331,12 @@ async function loadInicio(){
   if (nx) { const d = toDate(nx.data);
     $("iNext").innerHTML = `<div class="cal"><span>${MO[d.getMonth()]}</span><b>${d.getDate()}</b></div><div><span class="badge">${nx.data === hoje ? "Hoje" : "Próximo compromisso"}</span><div class="ev">${esc(nx.evento)}</div><div class="rel">${WDL[d.getDay()].replace(/^./, c => c.toUpperCase())}${nx.hora ? " às " + esc(nx.hora.replace(":", "h")) : ""} · ${relDay(nx.data)}${nx.detalhe ? " · " + esc(nx.detalhe) : ""}</div></div>`;
   } else $("iNext").innerHTML = `<div style="grid-column:1/-1" class="muted">Nenhum compromisso marcado. Adicione na aba App Cronograma.</div>`;
+  drawAviso(j.aviso); drawDica();
+  if (!ehDirecao()) {
+    const mo = mochila(); $("tMoc").textContent = mo.t ? `${mo.n}/${mo.t}` : "–"; $("tMocB").style.width = (mo.t ? mo.n / mo.t * 100 : 0) + "%"; $("tMocF").textContent = mo.t ? (mo.n === mo.t ? "Tudo pronto" : "itens prontos") : "Toque para ver a lista";
+    const u = j.unidade; $("tUnL").textContent = u ? u.unidade : "Minha unidade";
+    $("tUnQ").textContent = u ? `${u.quitados}/${u.total}` : "–"; $("tUnF").textContent = u ? `quitados · ${u.camisetas} com camiseta · ${u.barracas} com barraca` : "Sem unidade na aba App Membros";
+  } else {
   const p = j.pagamentos || {}, meta = num(p.meta), pago = num(p.pago), pct = meta ? pago / meta * 100 : 0;
   $("tPago").textContent = pago >= 1000 ? "R$ " + (pago/1000).toLocaleString("pt-BR",{maximumFractionDigits:1}) + " mil" : brl(pago); $("tBar").style.width = Math.min(100, pct) + "%";
   $("tPct").textContent = pct.toLocaleString("pt-BR", { maximumFractionDigits: 0 }) + "% da meta";
@@ -1116,6 +1349,7 @@ async function loadInicio(){
   $("tBarr").textContent = b ? b.semBarraca : "–";
   $("tBarF").textContent = b ? (b.pendencias ? `${b.pendencias} barraca${b.pendencias > 1 ? "s" : ""} com pendência` : "Todas as barracas completas") : "Sem dados";
   $("tBarT").className = "tile" + (b && b.semBarraca === 0 ? " good" : b && b.semBarraca > 0 ? " warn" : "");
+  }
   const sorted = crono.filter(x => x.data).concat(crono.filter(x => !x.data));
   let nowSet = false;
   $("iTl").innerHTML = sorted.map(x => {
@@ -1369,6 +1603,7 @@ function ehSabado(){
   return p.weekday === "Fri" ? min >= sol : min < sol;
 }
 const LX_SUG = ["Quem ainda não pagou nada do Campori?", "Qual é o próximo compromisso?", "Como funciona a prova P4 e como treinar?", "O que cada classe precisa recitar na P1?", "Quais os requisitos da especialidade de Nós e Amarras?", "Quais barracas têm pendência e quem está sem barraca?", "Vai fazer calor em Barretos em janeiro?"];
+const LX_SUG_D = ["Qual é o próximo compromisso?", "Como está a minha unidade?", "Como funciona a prova P4 e como treinar?", "O que levar para o Campori?", "Quais os requisitos da especialidade de Nós e Amarras?", "Vai fazer calor em Barretos em janeiro?"];
 let lxMsgs = []; try { lxMsgs = JSON.parse(store.get("luminar_lactea") || "[]"); } catch (e) { lxMsgs = []; }
 let lxBusy = false;
 function lxMd(t){
@@ -1383,7 +1618,7 @@ function lxSrc(f){ if (!f || !f.length) return ""; return `<div class="lx-src"><
 function lxDraw(pending){
   const B = $("lxBody");
   if (!lxMsgs.length && !pending) {
-    B.innerHTML = `<div class="lx-hello"><span class="lx-logo" style="margin:0 auto;width:64px;height:64px;border-radius:20px"><svg width="40" height="40" viewBox="0 0 32 32" fill="none"><ellipse cx="16" cy="16" rx="13" ry="5.5" transform="rotate(-25 16 16)" stroke="#F5C518" stroke-width="1.8"/><ellipse cx="16" cy="16" rx="8" ry="3" transform="rotate(-25 16 16)" stroke="#c9d2ea" stroke-width="1.4" opacity=".8"/><circle cx="16" cy="16" r="3" fill="#fff"/></svg></span><b>${ehSabado() ? "Feliz Sábado! Eu sou a Lactea." : "Oi! Eu sou a Lactea."}</b><p>Conheço o clube, as planilhas do Campori e o manual das provas, e posso pesquisar no Google (com o Desbrava7 para especialidades e classes). Pergunte o que precisar.</p><div class="lx-sug">${LX_SUG.map(s => `<button type="button">${esc(s)}</button>`).join("")}</div></div>`;
+    B.innerHTML = `<div class="lx-hello"><span class="lx-logo" style="margin:0 auto;width:64px;height:64px;border-radius:20px"><svg width="40" height="40" viewBox="0 0 32 32" fill="none"><ellipse cx="16" cy="16" rx="13" ry="5.5" transform="rotate(-25 16 16)" stroke="#F5C518" stroke-width="1.8"/><ellipse cx="16" cy="16" rx="8" ry="3" transform="rotate(-25 16 16)" stroke="#c9d2ea" stroke-width="1.4" opacity=".8"/><circle cx="16" cy="16" r="3" fill="#fff"/></svg></span><b>${ehSabado() ? "Feliz Sábado! Eu sou a Lactea." : "Oi! Eu sou a Lactea."}</b><p>Conheço o clube, as planilhas do Campori e o manual das provas, e posso pesquisar no Google (com o Desbrava7 para especialidades e classes). Pergunte o que precisar.</p><div class="lx-sug">${(ehDirecao() ? LX_SUG : LX_SUG_D).map(s => `<button type="button">${esc(s)}</button>`).join("")}</div></div>`;
     return;
   }
   B.innerHTML = lxMsgs.map(m => `<div class="msg ${m.role === "user" ? "u" : "a"}${m.err ? " err" : ""}">${m.role === "user" ? esc(m.texto).replace(/\n/g, "<br>") : lxMd(m.texto) + lxSrc(m.fontes)}</div>`).join("") + (pending ? '<div class="msg a"><span class="dots" aria-label="Lactea está pensando"><i></i><i></i><i></i></span></div>' : "");
@@ -1420,7 +1655,7 @@ const TIPO_SIG = { "Cozinha": "CZ", "Acampamento": "AC", "Arena": "AR", "Banheir
 let mapa = null, camadas = {}, grpPontos = null, grpPessoas = null, meMk = null, meCirc = null, linha = null;
 let pontos = [], pessoas = [], minhaPos = null, watchId = null, alvo = null, modoAdd = false, ptEdit = null, ptNovo = null;
 let pollMapa = null, ultimoEnvio = 0, posEnviada = null, membrosEu = [];
-const eu = () => { try { return JSON.parse(store.get("luminar_eu") || "null"); } catch (e) { return null; } };
+const eu = () => SES ? { id: SES.id, nome: SES.nome } : null;
 const compartilhando = () => store.get("luminar_share") === "1";
 function distM(a, b){ const R = 6371000, r = Math.PI / 180, dLa = (b[0] - a[0]) * r, dLo = (b[1] - a[1]) * r; const x = Math.sin(dLa / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); }
 function rumo(a, b){ const r = Math.PI / 180, y = Math.sin((b[1] - a[1]) * r) * Math.cos(b[0] * r), x = Math.cos(a[0] * r) * Math.sin(b[0] * r) - Math.sin(a[0] * r) * Math.cos(b[0] * r) * Math.cos((b[1] - a[1]) * r); return (Math.atan2(y, x) / r + 360) % 360; }
@@ -1449,7 +1684,7 @@ function iconePonto(t){ const c = TIPO_COR[t] || TIPO_COR.Outro; return L.divIco
 function iconePessoa(p){ const old = Date.now() - p.t > 3 * 60 * 1000; return L.divIcon({ className: "", html: `<div class="mkp${old ? " old" : ""}">${esc(iniciais(p.nome).toUpperCase())}</div>`, iconSize: [36, 36], iconAnchor: [18, 18], popupAnchor: [0, -18] }); }
 function popupPonto(p){
   const d = minhaPos ? ` · ${fmtD(distM(minhaPos, [p.lat, p.lng]))} de você` : "";
-  return `<div class="pp"><b>${esc(p.nome)}</b><small>${esc(p.tipo)}${d}${p.obs ? "<br>" + esc(p.obs) : ""}</small><div class="acts"><button type="button" class="go" data-ir-ponto="${p.row}">Ir até aqui</button><button type="button" data-edit-ponto="${p.row}">Editar</button></div></div>`;
+  return `<div class="pp"><b>${esc(p.nome)}</b><small>${esc(p.tipo)}${d}${p.obs ? "<br>" + esc(p.obs) : ""}</small><div class="acts"><button type="button" class="go" data-ir-ponto="${p.row}">Ir até aqui</button>${ehDirecao() ? `<button type="button" data-edit-ponto="${p.row}">Editar</button>` : ""}</div></div>`;
 }
 function popupPessoa(p){
   const d = minhaPos ? ` · ${fmtD(distM(minhaPos, [p.lat, p.lng]))} de você` : "";
@@ -1477,6 +1712,7 @@ async function loadMapa(){
   const j = await api("mapa");
   pontos = j.pontos || []; pessoas = (j.pessoas || []).map(p => Object.assign({}, p, { t: p.t || Date.now() - (p.idade || 0) * 1000 }));
   desenhar(); iniciarGPS();
+  if (alvoPendente && pontos.length) { const a = alvoPendente; alvoPendente = null; seguir(a); }
   if (!modoCache) agendarPoll();
 }
 function agendarPoll(){
@@ -1574,9 +1810,7 @@ async function abrirPessoas(){
   $("pplShare").checked = compartilhando();
   $("pplShareSt").textContent = compartilhando() ? "Ligado. Só aparece enquanto o app está aberto." : "Desligado. Só aparece enquanto o app está aberto.";
   desenharPessoas();
-  if (!membrosEu.length) { try { const j = await api("membros"); membrosEu = (j.membros || []).slice().sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")); } catch (e) {} }
-  const me = eu();
-  $("pplEu").innerHTML = '<option value="">Escolha o seu nome…</option>' + membrosEu.map(m => `<option value="${esc(m.id)}"${me && me.id === m.id ? " selected" : ""}>${esc(m.cracha || m.nome)}</option>`).join("");
+  const me = eu(); $("pplEuTx").textContent = me ? `Você aparece no mapa como ${me.nome}.` : "";
 }
 function fecharPessoas(){ $("pplSheetBg").hidden = true; document.body.style.overflow = ""; }
 function desenharPessoas(){
@@ -1589,14 +1823,9 @@ function desenharPessoas(){
 $("mpPeople").addEventListener("click", abrirPessoas);
 $("pplClose").addEventListener("click", fecharPessoas);
 $("pplSheetBg").addEventListener("click", e => { if (e.target === $("pplSheetBg")) fecharPessoas(); });
-$("pplEu").addEventListener("change", e => {
-  const m = membrosEu.find(x => x.id === e.target.value);
-  if (m) store.set("luminar_eu", JSON.stringify({ id: m.id, nome: m.cracha || m.nome })); else store.del("luminar_eu");
-  if (compartilhando()) enviarLoc(true, 0);
-});
 $("pplShare").addEventListener("change", async e => {
   const me = eu();
-  if (e.target.checked && !me) { e.target.checked = false; toast("Escolha o seu nome primeiro.", true); return; }
+  if (e.target.checked && !me) { e.target.checked = false; toast("Entre com o seu PIN primeiro.", true); return; }
   if (e.target.checked) { store.set("luminar_share", "1"); iniciarGPS(); $("pplShareSt").textContent = "Ligado. Enviando a sua posição…"; enviarLoc(true, 0); }
   else { store.del("luminar_share"); $("pplShareSt").textContent = "Desligado."; try { const j = await api("loc", { id: me.id, parar: true }, true); pessoas = j.pessoas || pessoas; desenhar(); } catch (err) {} }
 });
@@ -1619,11 +1848,348 @@ async function loadProvas(){
   $("prSaida").textContent = sa ? `Saída para o Campori: ${WDL[toDate(sa.data).getDay()]}, ${dm(sa.data)}${sa.hora ? ", às " + sa.hora.replace(":", "h") : ""}${ca && ca.hora ? ` (carregar o caminhão às ${ca.hora.replace(":", "h")})` : ""}.` : "";
 }
 
+
+/* ---------- PERFIS E ATALHOS ---------- */
+const ICON = {
+  avisos: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  unidade: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14.6c1.9.7 3.1 2.5 3.5 5.4"/>',
+  evento: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  cozinha: '<path d="M4 11h16v3a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6v-3z"/><path d="M2 11h20"/><path d="M9 7.5c0-1 1-1.5 1-2.5M14 7.5c0-1 1-1.5 1-2.5"/>',
+  checklist: '<path d="M10 6h10M10 12h10M10 18h10"/><path d="M3.5 6l1.5 1.5 2.5-3M3.5 12l1.5 1.5 2.5-3M3.5 18l1.5 1.5 2.5-3"/>',
+  acessos: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/>',
+  provas: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>'
+};
+const ATALHO_NOME = { avisos: "Avisos", unidade: "Unidades", evento: "Evento", cozinha: "Cozinha", checklist: "O que levar", acessos: "Acessos", provas: "Provas" };
+const ATALHOS = { "Direção": ["avisos", "unidade", "evento", "cozinha", "checklist", "acessos"], "Diretoria": ["avisos", "cozinha", "checklist"], "Apoio": ["avisos", "checklist", "provas"] };
+function aplicarPerfil(){
+  const p = perfil() || "Diretoria", nav = NAV[p] || NAV.Diretoria;
+  document.querySelectorAll(".nav button").forEach(b => { b.hidden = !nav.includes(b.dataset.v); });
+  document.querySelector(".nav").style.gridTemplateColumns = `repeat(${nav.length},minmax(0,1fr))`;
+  $("iDir").hidden = !ehDirecao(); $("iEq").hidden = ehDirecao();
+  $("iEqUn").hidden = p === "Apoio";
+  $("mpAdd").hidden = !ehDirecao();
+  $("avForm").hidden = !ehDirecao();
+  $("iAtalhos").innerHTML = (ATALHOS[p] || []).map(k => `<button type="button" class="atalho" data-go="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>${ATALHO_NOME[k]}</button>`).join("");
+  TITLES.unidade = ehDirecao() ? "Unidades" : "Minha unidade";
+  if (SES) $("contaBtn").setAttribute("aria-label", `Minha conta: ${SES.nome}`);
+}
+$("iAtalhos").addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
+const primeiro = n => String(n || "").trim().split(/\s+/)[0] || "";
+
+/* ---------- AVISO NA TELA INICIAL ---------- */
+function quando(iso){ if (!iso) return ""; const d = iso.slice(0, 10), h = iso.slice(11, 16); return `${dm(d)}${h ? " às " + h.replace(":", "h") : ""} · ${relDay(d)}`; }
+function drawAviso(a){
+  const c = $("iAviso"); c.hidden = !a;
+  if (a) c.innerHTML = `<small>Aviso da direção · ${esc(quando(a.data))}</small><b>${esc(a.titulo)}</b><p>${esc(a.mensagem)}</p><em>Ver todos os avisos ›</em>`;
+}
+$("iAviso").addEventListener("click", () => go("avisos"));
+async function drawDica(){
+  const d = $("iDica"); if (store.get("luminar_dica_push")) { d.hidden = true; return; }
+  const st = await pushEstado();
+  if (st === "off") { d.hidden = false; $("iDicaT").innerHTML = "<b>Receba os avisos da direção</b>Ative as notificações neste celular."; $("iDicaGo").hidden = false; }
+  else if (st === "sem" && ehIOS && !instalado) { d.hidden = false; $("iDicaT").innerHTML = "<b>Instale o app no iPhone</b>Compartilhar › Adicionar à Tela de Início, para receber notificações e usar o Face ID."; $("iDicaGo").hidden = true; }
+  else d.hidden = true;
+}
+$("iDicaGo").addEventListener("click", async () => { try { await ativarPush(); toast("Notificações ativadas."); } catch (err) { toast(err.message, true); } drawDica(); });
+$("iDicaX").addEventListener("click", () => { store.set("luminar_dica_push", "1"); $("iDica").hidden = true; });
+
+/* ---------- MINHA UNIDADE ---------- */
+let uDados = null, uF = "all", uSelU = "";
+const PAG_CLS = { "Quitado": "ok", "Isento": "res", "Em andamento": "mid", "Só iniciou": "mid", "Sem pagamento": "no" };
+const quitou = x => /quitado|isento/i.test(x.pagamento || "");
+const camPaga = x => !!(x.camiseta && x.camiseta.status === "PAGO");
+async function loadUnidade(){ uDados = await api("unidade", uSelU ? { unidade: uSelU } : undefined); renderUnidade(); }
+function renderUnidade(){
+  const j = uDados; if (!j) return;
+  $("uLbl").textContent = ehDirecao() ? "Unidade" : "Minha unidade";
+  $("uNome").textContent = j.unidade || "Sem unidade";
+  const sel = $("uSel"); sel.hidden = !(j.unidades && j.unidades.length);
+  if (!sel.hidden) sel.innerHTML = j.unidades.map(u => `<option${u === j.unidade ? " selected" : ""}>${esc(u)}</option>`).join("");
+  const ps = j.pessoas || [];
+  $("uQuit").textContent = `${ps.filter(quitou).length}/${ps.length}`;
+  $("uCam").textContent = `${ps.filter(camPaga).length}/${ps.length}`;
+  $("uBar").textContent = `${ps.filter(x => x.barraca).length}/${ps.length}`;
+  const pend = x => !quitou(x) || !camPaga(x) || !x.barraca;
+  const lista = uF === "pend" ? ps.filter(pend) : ps;
+  $("uList").innerHTML = lista.map(x => {
+    const pg = x.pagamento ? `<span class="pill ${PAG_CLS[x.pagamento] || "res"}">${esc(x.pagamento)}</span>` : "";
+    const cm = x.camiseta ? `<span class="pill ${camPaga(x) ? "ok" : "no"}">${camPaga(x) ? "Camiseta " + esc(x.camiseta.tamanho || "paga") : "Camiseta pendente"}</span>` : '<span class="pill res">Sem camiseta</span>';
+    const br = `<span class="pill ${x.barraca ? "ok" : "no"}">${x.barraca ? esc(x.barraca) : "Sem barraca"}</span>`;
+    return `<li><span class="tag">${esc(iniciais(x.nome).toUpperCase())}</span><span><span class="pn">${esc(x.nome)}</span><span class="pc">${esc(x.cargo || x.categoria)}</span></span><span class="pills">${pg}${cm}${br}</span></li>`;
+  }).join("") || `<li><span></span><span class="muted">${j.unidade ? "Ninguém com pendência." : "O seu nome não está em nenhuma unidade na aba App Membros."}</span></li>`;
+  const ch = j.chamada || {}, d = ch.data ? toDate(ch.data) : null;
+  $("uChCard").hidden = !ps.length;
+  $("uChT").textContent = `Presença · ${ch.evento || "encontro"}`;
+  $("uChSub").textContent = d ? `${WDL[d.getDay()].replace(/^./, c => c.toUpperCase())}, ${dm(ch.data)}. Marque quem veio; a direção vê o total de cada unidade.` : "";
+  $("uCh").innerHTML = ps.map(x => `<li><label><input type="checkbox" value="${esc(x.id)}"${(ch.presentes || []).includes(x.id) ? " checked" : ""}><span>${esc(x.nome)}</span></label></li>`).join("");
+  $("uResCard").hidden = !j.resumoChamada;
+  if (j.resumoChamada) $("uRes").innerHTML = j.resumoChamada.map(x => `<li><span>${esc(x.unidade)}</span><b>${x.presentes == null ? '<span class="muted" style="font-weight:500">sem chamada</span>' : x.presentes + " de " + x.total}</b></li>`).join("");
+}
+document.querySelectorAll("[data-uf]").forEach(b => b.addEventListener("click", () => { uF = b.dataset.uf; document.querySelectorAll("[data-uf]").forEach(x => x.setAttribute("aria-pressed", x === b)); renderUnidade(); }));
+$("uSel").addEventListener("change", async e => { uSelU = e.target.value; $("uList").innerHTML = '<li><div class="skel" style="grid-column:1/-1"></div></li>'; try { await loadUnidade(); } catch (err) { toast(err.message, true); } });
+$("uChGo").addEventListener("click", async () => {
+  const b = $("uChGo"); b.disabled = true; b.textContent = "Salvando…";
+  const presentes = Array.from(document.querySelectorAll("#uCh input:checked")).map(i => i.value);
+  try { uDados = await api("chamada", { presentes, unidade: uDados.unidade }, true); renderUnidade(); toast(`Chamada salva: ${presentes.length} presentes.`); }
+  catch (err) { toast(err.message, true); } finally { b.disabled = false; b.textContent = "Salvar chamada"; }
+});
+
+/* ---------- EVENTO ---------- */
+let evDados = null, evDia = "", alvoPendente = null;
+async function loadEvento(){ evDados = await api("evento"); renderEvento(); }
+function renderEvento(){
+  const it = evDados.itens || [];
+  const dias = it.map(x => x.data).filter((d, i, a) => d && a.indexOf(d) === i).sort();
+  const temSem = it.some(x => !x.data);
+  if (!evDia || (evDia !== "_" && !dias.includes(evDia))) evDia = dias.find(d => d >= today()) || dias[0] || (temSem ? "_" : "");
+  $("evDias").innerHTML = dias.map(d => { const x = toDate(d); return `<button data-ed="${d}" aria-pressed="${d === evDia}">${WD[x.getDay()]} ${x.getDate()}</button>`; }).join("") + (temSem ? `<button data-ed="_" aria-pressed="${evDia === "_"}">A confirmar</button>` : "");
+  const lista = it.filter(x => evDia === "_" ? !x.data : x.data === evDia);
+  $("evT").textContent = evDia === "_" ? "Ainda sem data" : evDia ? `Programação · ${dm(evDia)}` : "Programação";
+  $("evList").innerHTML = lista.map(x => `<li><span class="dt">${esc(x.hora ? x.hora.replace(":", "h") : "–")}</span><span class="dot"></span><span class="tx"><b>${esc(x.atividade)}</b><span>${[x.local, x.obs].filter(Boolean).map(esc).join(" · ")}</span></span></li>`).join("")
+    || '<li><span></span><span></span><span class="tx"><span>A programação ainda não foi publicada. A direção preenche na aba App Evento.</span></span></li>';
+  const pts = evDados.pontos || [];
+  $("evPts").innerHTML = pts.map(p => `<li><span class="mk-s" style="background:${TIPO_COR[p.tipo] || TIPO_COR.Outro}">${esc(TIPO_SIG[p.tipo] || "•")}</span><span class="nm"><b>${esc(p.nome)}</b><small>${esc(p.tipo)}${p.obs ? " · " + esc(p.obs) : ""}</small></span><button type="button" data-ev-pt="${p.row}">Ir até</button></li>`).join("")
+    || '<li><span class="nm"><small>A direção ainda não marcou os pontos no mapa.</small></span></li>';
+}
+$("evDias").addEventListener("click", e => { const b = e.target.closest("[data-ed]"); if (b) { evDia = b.dataset.ed; renderEvento(); } });
+$("evPts").addEventListener("click", e => { const b = e.target.closest("[data-ev-pt]"); if (b) { alvoPendente = { tipo: "ponto", id: +b.dataset.evPt }; go("mapa"); } });
+
+/* ---------- COZINHA ---------- */
+let czDados = null, czDia = "";
+async function loadCozinha(){ czDados = await api("cozinha"); renderCozinha(); }
+function renderCozinha(){
+  const rf = czDados.refeicoes || [], rs = czDados.restricoes || [];
+  $("czP").textContent = czDados.pessoas || "–";
+  const nR = rs.reduce((a, x) => a + (parseInt(x.qtd, 10) || 0), 0);
+  $("czR").textContent = nR || "–"; $("czD").textContent = rf.filter(x => x.cardapio).length + "/" + rf.length;
+  const dias = rf.map(x => x.data).filter((d, i, a) => d && a.indexOf(d) === i).sort();
+  if (!czDia || !dias.includes(czDia)) czDia = dias.find(d => d >= today()) || dias[0] || "";
+  $("czDias").innerHTML = dias.map(d => { const x = toDate(d); return `<button data-cd="${d}" aria-pressed="${d === czDia}">${WD[x.getDay()]} ${x.getDate()}${d === today() ? " · hoje" : ""}</button>`; }).join("");
+  const lista = rf.filter(x => !dias.length || x.data === czDia);
+  $("czList").innerHTML = lista.map(x => `<li><div class="mh"><b>${esc(x.refeicao || "Refeição")}</b><span>${esc(x.hora ? x.hora.replace(":", "h") : "")}</span></div><p class="${x.cardapio ? "" : "tbd"}">${x.cardapio ? esc(x.cardapio) : "Cardápio a definir"}</p>${x.equipe ? `<small>Equipe: ${esc(x.equipe)}</small>` : ""}</li>`).join("")
+    || '<li><p class="tbd">Nenhuma refeição na aba App Cozinha ainda.</p></li>';
+  const rsv = rs.filter(x => x.qtd);
+  $("czRCard").hidden = !rs.length;
+  $("czRes").innerHTML = rs.map(x => `<li><span>${esc(x.tipo)}</span><b>${esc(x.qtd || "–")}</b></li>`).join("");
+}
+$("czDias").addEventListener("click", e => { const b = e.target.closest("[data-cd]"); if (b) { czDia = b.dataset.cd; renderCozinha(); } });
+
+/* ---------- O QUE LEVAR ---------- */
+let ckItens = [];
+const ckLer = () => { try { return JSON.parse(store.get("luminar_check") || "{}"); } catch (e) { return {}; } };
+async function loadChecklist(){ const j = await api("checklist"); ckItens = j.itens || []; renderChecklist(); }
+function renderChecklist(){
+  const m = ckLer(), grupos = ckItens.map(x => x.grupo).filter((g, i, a) => a.indexOf(g) === i);
+  $("ckGrupos").innerHTML = grupos.map(g => `<div class="card"><h2>${esc(g)}</h2><ul class="chk">${ckItens.filter(x => x.grupo === g).map(x => `<li><label><input type="checkbox" data-ck="${esc(x.item)}"${m[x.item] ? " checked" : ""}><span>${esc(x.item)}${x.obs ? `<small>${esc(x.obs)}</small>` : ""}</span></label></li>`).join("")}</ul></div>`).join("")
+    || '<p class="empty">Nenhum item na aba App Checklist.</p>';
+  ckConta();
+}
+function ckConta(){
+  const m = ckLer(), n = ckItens.filter(x => m[x.item]).length;
+  $("ckBar").style.width = (ckItens.length ? n / ckItens.length * 100 : 0) + "%";
+  $("ckCnt").textContent = ckItens.length ? (n === ckItens.length ? "Tudo pronto! Boa viagem." : `${n} de ${ckItens.length} itens prontos`) : "";
+}
+function mochila(){
+  const c = cacheLer("checklist"), it = (c && c.itens) || [], m = ckLer();
+  return { n: it.filter(x => m[x.item]).length, t: it.length };
+}
+$("ckGrupos").addEventListener("change", e => { const i = e.target.closest("[data-ck]"); if (!i) return; const m = ckLer(); if (i.checked) m[i.dataset.ck] = 1; else delete m[i.dataset.ck]; store.set("luminar_check", JSON.stringify(m)); ckConta(); });
+$("ckReset").addEventListener("click", () => { const b = $("ckReset"); if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "Toque de novo para desmarcar tudo"; setTimeout(() => { b.dataset.armed = ""; b.textContent = "Desmarcar tudo"; }, 4000); return; } b.dataset.armed = ""; b.textContent = "Desmarcar tudo"; store.del("luminar_check"); renderChecklist(); });
+
+/* ---------- AVISOS E NOTIFICAÇÕES ---------- */
+const ehIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const instalado = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const pushSuportado = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const b64ToU8 = s => { s = s.replace(/-/g, "+").replace(/_/g, "/"); s += "===".slice((s.length + 3) % 4); return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
+const u8ToB64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const nomeAparelho = () => ehIOS ? "iPhone" : /Android/i.test(navigator.userAgent) ? "Android" : "Computador";
+const swReg = () => Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(() => r(null), 4000))]);
+async function pushEstado(){
+  if (!pushSuportado()) return "sem";
+  if (Notification.permission === "denied") return "negado";
+  try { const reg = await swReg(); if (!reg) return "off"; const s = await reg.pushManager.getSubscription(); return s && Notification.permission === "granted" ? "on" : "off"; } catch (e) { return "off"; }
+}
+async function ativarPush(){
+  if (!pushSuportado()) throw new ApiError(ehIOS && !instalado ? "No iPhone, instale o app na Tela de Início primeiro (Compartilhar › Adicionar à Tela de Início)." : "Este navegador não recebe notificações.");
+  const perm = await Notification.requestPermission();
+  if (perm !== "granted") throw new ApiError(perm === "denied" ? "As notificações estão bloqueadas. Libere nos ajustes do celular, em Notificações › Luminar DSA." : "Permissão não concedida.");
+  const reg = await swReg();
+  if (!reg) throw new ApiError("O app ainda está terminando de instalar. Feche e abra de novo e tente outra vez.");
+  const { chave } = await api("pushChave");
+  let s = await reg.pushManager.getSubscription();
+  if (s && s.options && s.options.applicationServerKey && u8ToB64(s.options.applicationServerKey) !== chave) { await s.unsubscribe(); s = null; }
+  if (!s) s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(chave) });
+  await api("pushSub", { sub: s.toJSON(), aparelho: nomeAparelho() }, true);
+}
+async function desativarPush(){
+  if (!pushSuportado()) return;
+  try { const reg = await swReg(); const s = reg && await reg.pushManager.getSubscription(); if (s) { try { await api("pushSub", { sub: s.toJSON(), remover: true }, true); } catch (e) {} await s.unsubscribe(); } } catch (e) {}
+}
+async function pushReassociar(){ // o mesmo celular passa a receber pela pessoa que entrou
+  try { if (await pushEstado() !== "on") return; const reg = await swReg(); const s = await reg.pushManager.getSubscription(); if (s) await api("pushSub", { sub: s.toJSON(), aparelho: nomeAparelho() }, true); } catch (e) {}
+}
+async function pushUI(){
+  const st = await pushEstado();
+  const txt = { on: "Ativadas neste celular.", off: "Desligadas. Ligue para receber os avisos da direção.", negado: "Bloqueadas nos ajustes do celular (Notificações › Luminar DSA).",
+    sem: ehIOS && !instalado ? "Instale o app na Tela de Início para ativar." : "Este navegador não recebe notificações." }[st];
+  ["avPush", "contaPush"].forEach(id => { const el = $(id); el.checked = st === "on"; el.disabled = st === "sem" || st === "negado"; });
+  $("avPushSt").textContent = txt; $("contaPushSt").textContent = txt;
+  $("avIos").hidden = $("contaIos").hidden = !(ehIOS && !instalado);
+}
+["avPush", "contaPush"].forEach(id => $(id).addEventListener("change", async e => {
+  const on = e.target.checked; e.target.disabled = true;
+  try { if (on) { await ativarPush(); toast("Notificações ativadas neste celular."); } else { await desativarPush(); toast("Notificações desligadas neste celular."); } }
+  catch (err) { toast(err.message || "Não foi possível mudar as notificações.", true); }
+  finally { pushUI(); drawDica(); }
+}));
+let avs = [];
+async function loadAvisos(){ const j = await api("avisos"); avs = j.avisos || []; renderAvisos(); pushUI(); }
+function renderAvisos(){
+  $("avList").innerHTML = avs.map(a => `<li class="card av-it"><div class="av-h"><b>${esc(a.titulo)}</b>${a.para === "Direção" ? '<span class="pill res">Só direção</span>' : ""}</div><p>${esc(a.mensagem).replace(/\n/g, "<br>")}</p><small>${esc(a.por)} · ${esc(quando(a.data))}${a.push ? " · notificação: " + esc(a.push) : ""}</small></li>`).join("")
+    || '<li class="empty">Nenhum aviso ainda.</li>';
+}
+$("avForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const titulo = $("avTit").value.trim(), mensagem = $("avMsg").value.trim(), para = (document.querySelector("input[name=avPara]:checked") || {}).value || "Todos";
+  if (!titulo) { toast("Escreva um título.", true); $("avTit").focus(); return; }
+  if (!mensagem) { toast("Escreva a mensagem.", true); $("avMsg").focus(); return; }
+  const b = $("avGo"); b.disabled = true; b.textContent = "Enviando…";
+  try {
+    const j = await api("notificar", { titulo, mensagem, para }, true);
+    avs = j.avisos || avs; renderAvisos(); $("avTit").value = ""; $("avMsg").value = "";
+    toast(`Aviso publicado. Notificação: ${j.envio ? j.envio.resumo : "—"}.`);
+  } catch (err) { toast(err.message, true); }
+  finally { b.disabled = false; b.textContent = "Enviar aviso e notificação"; }
+});
+
+/* ---------- ACESSOS (direção) ---------- */
+let acs = [], acPerfis = [], acVer = {};
+const normTxt = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+async function loadAcessos(){ const j = await api("acessos"); acs = j.acessos || []; acPerfis = j.perfis || []; renderAcessos(); }
+function waLink(a){
+  const txt = `Olá, ${primeiro(a.nome)}! O seu PIN do app Luminar DSA é ${a.pin}. Abra ${location.origin + location.pathname} e digite o PIN. No iPhone, toque em Compartilhar › Adicionar à Tela de Início para receber os avisos.`;
+  return "https://wa.me/?text=" + encodeURIComponent(txt);
+}
+function renderAcessos(){
+  const q = normTxt($("acQ").value);
+  $("acList").innerHTML = acs.filter(a => !q || normTxt(a.nome + " " + a.cargo + " " + a.perfil).includes(q)).map(a => {
+    const sem = a.perfil === "Sem acesso";
+    return `<li class="ac-it" data-row="${a.row}"><div class="ac-h"><span class="tag">${esc(iniciais(a.nome).toUpperCase())}</span><span><span class="pn">${esc(a.nome)}</span><span class="pc">${esc(a.cargo || a.id)} · ${a.ultimo ? "entrou em " + esc(a.ultimo.slice(0, 10)) : "ainda não entrou"}</span></span>${a.push ? '<span class="pill ok">Notificações</span>' : ""}</div>
+      <div class="ac-r"><select data-ac-perfil aria-label="Perfil de ${esc(a.nome)}">${acPerfis.map(p => `<option${p === a.perfil ? " selected" : ""}>${esc(p)}</option>`).join("")}</select>
+      <button type="button" class="ac-pin" data-ac-ver aria-label="Mostrar o PIN de ${esc(a.nome)}"${sem ? " disabled" : ""}>${sem ? "sem PIN" : acVer[a.row] ? esc(a.pin || "–") : "••••••"}</button></div>
+      ${sem ? "" : `<div class="ac-a"><a href="${waLink(a)}" target="_blank" rel="noopener noreferrer">Enviar PIN no WhatsApp</a><button type="button" data-ac-novo>Gerar PIN novo</button></div>`}</li>`;
+  }).join("") || '<li class="empty">Ninguém encontrado.</li>';
+}
+$("acQ").addEventListener("input", renderAcessos);
+$("acList").addEventListener("click", async e => {
+  const li = e.target.closest("[data-row]"); if (!li) return; const row = +li.dataset.row;
+  if (e.target.closest("[data-ac-ver]")) { acVer[row] = !acVer[row]; renderAcessos(); return; }
+  const nb = e.target.closest("[data-ac-novo]");
+  if (nb) {
+    if (!nb.dataset.armed) { nb.dataset.armed = "1"; nb.textContent = "Toque de novo para confirmar"; setTimeout(() => { if (nb.isConnected) { nb.dataset.armed = ""; nb.textContent = "Gerar PIN novo"; } }, 4000); return; }
+    nb.disabled = true; nb.textContent = "Gerando…";
+    try { const j = await api("acesso", { row, novoPin: true }, true); acs = j.acessos || acs; acVer[row] = true; renderAcessos(); toast("PIN novo gerado. O PIN antigo parou de funcionar."); }
+    catch (err) { toast(err.message, true); renderAcessos(); }
+  }
+});
+$("acList").addEventListener("change", async e => {
+  const s = e.target.closest("[data-ac-perfil]"); if (!s) return; const row = +s.closest("[data-row]").dataset.row;
+  s.disabled = true;
+  try { const j = await api("acesso", { row, perfil: s.value }, true); acs = j.acessos || acs; renderAcessos(); toast("Perfil atualizado."); }
+  catch (err) { toast(err.message, true); renderAcessos(); }
+});
+$("acForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const nome = $("acNome").value.trim(); if (!nome) { toast("Digite o nome.", true); return; }
+  const b = $("acGo"); b.disabled = true; b.textContent = "Adicionando…";
+  try { const j = await api("acesso", { novo: true, nome, cargo: $("acCargo").value.trim(), perfil: $("acPerfil").value }, true); acs = j.acessos || acs; const n = acs.find(a => a.nome === nome); if (n) acVer[n.row] = true; renderAcessos(); $("acNome").value = ""; $("acCargo").value = ""; toast(`${nome} adicionado. Envie o PIN pelo WhatsApp.`); }
+  catch (err) { toast(err.message, true); } finally { b.disabled = false; b.textContent = "Adicionar e gerar PIN"; }
+});
+
+/* ---------- MEU CRACHÁ ---------- */
+let mcAtual = null;
+async function loadCracha(){
+  let m = null, off = false;
+  const k = "meu_" + (SES && SES.id);
+  if (!mcAtual) { const s = await idb.get(k); if (s) await drawMc(s, false); }
+  try { const j = await api("meuCracha"); m = j.membro; idb.set(k, m); }
+  catch (err) { m = await idb.get(k); if (!m) { $("mcN").textContent = err.message; return; } off = err.code === "net"; }
+  await drawMc(m, off);
+}
+async function drawMc(m, off){
+  mcAtual = m;
+  $("mcPh").innerHTML = m.foto ? `<img src="${m.foto}" alt="Foto de ${esc(m.nome)}">` : esc(iniciais(m.nome).toUpperCase());
+  $("mcN").textContent = m.nome; $("mcC").textContent = m.cargo || m.categoria || "Membro";
+  $("mcD").textContent = brDate(m.nascimento) || "—"; $("mcU").textContent = m.unidade || "—"; $("mcI").textContent = m.id || "—";
+  const Q = $("mcQ");
+  if (m.qrTexto) { Q.className = "cred-qr tap"; try { Q.innerHTML = await qrSvg(m.qrTexto); } catch (e) { Q.className = "cred-qr none"; Q.textContent = "Não foi possível desenhar o QR Code."; } }
+  else if (m.qrImg) { Q.className = "cred-qr tap"; Q.innerHTML = `<img src="${m.qrImg}" alt="QR Code">`; }
+  else { Q.className = "cred-qr none"; Q.textContent = "QR Code ainda não cadastrado. Peça para a direção enviar."; }
+  $("mcOff").hidden = !off;
+}
+$("mcQ").addEventListener("click", () => { if (mcAtual) { credAtual = mcAtual; openQRF(); } });
+$("mcQ").addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && mcAtual) { e.preventDefault(); credAtual = mcAtual; openQRF(); } });
+
+/* ---------- MINHA CONTA E FACE ID ---------- */
+const bioNome = () => ehIOS ? "Face ID" : "biometria";
+const rnd = n => crypto.getRandomValues(new Uint8Array(n));
+async function bioSuportado(){ try { return !!(window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); } catch (e) { return false; } }
+function bioAtivo(){ try { const b = JSON.parse(store.get("luminar_bio") || "null"); return !!(b && SES && b.u === SES.id); } catch (e) { return false; } }
+async function bioAtivar(){
+  const cred = await navigator.credentials.create({ publicKey: {
+    challenge: rnd(32), rp: { name: "Luminar DSA", id: location.hostname },
+    user: { id: new TextEncoder().encode(SES.id), name: SES.nome, displayName: SES.nome },
+    pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+    authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "discouraged" },
+    timeout: 60000, attestation: "none" } });
+  store.set("luminar_bio", JSON.stringify({ id: u8ToB64(cred.rawId), u: SES.id }));
+}
+async function bioVerificar(){
+  const b = JSON.parse(store.get("luminar_bio") || "null"); if (!b) return;
+  await navigator.credentials.get({ publicKey: { challenge: rnd(32), rpId: location.hostname, userVerification: "required", timeout: 60000,
+    allowCredentials: [{ type: "public-key", id: b64ToU8(b.id), transports: ["internal"] }] } });
+}
+let travado = false, saiuEm = 0, iniciado = false;
+function travar(){
+  travado = true; $("bio").hidden = false; $("bioMsg").textContent = "";
+  $("bioN").textContent = `Olá, ${primeiro(SES.nome)}!`; $("bioTx").textContent = `Use o ${bioNome()} para abrir o app.`;
+  $("bioGo").textContent = `Entrar com ${bioNome()}`; $("lxFab").hidden = true;
+}
+$("bioGo").addEventListener("click", async () => {
+  try { await bioVerificar(); travado = false; $("bio").hidden = true; $("lxFab").hidden = view === "mapa"; if (!iniciado) boot(); else refresh(); }
+  catch (err) { $("bioMsg").textContent = `Não deu certo. Tente de novo ou entre com o PIN.`; }
+});
+$("bioPin").addEventListener("click", () => { $("bio").hidden = true; travado = false; sairSessao("Digite o seu PIN pessoal."); });
+async function abrirConta(){
+  if (!SES) return;
+  $("contaAv").textContent = iniciais(SES.nome).toUpperCase(); $("contaN").textContent = SES.nome;
+  $("contaC").textContent = [SES.cargo, SES.unidade, SES.perfil === "Direção" ? "Direção · app completo" : SES.perfil === "Apoio" ? "Apoio" : "Diretoria"].filter(Boolean).join(" · ");
+  $("contaBioT").textContent = `Entrar com ${bioNome()}`; $("contaBioSt").textContent = `Abre o app com ${ehIOS ? "o seu rosto" : "a sua digital"}, sem digitar o PIN.`;
+  $("contaBio").checked = bioAtivo(); $("contaBioBox").hidden = !(await bioSuportado());
+  $("contaBg").hidden = false; document.body.style.overflow = "hidden"; pushUI();
+}
+function fecharConta(){ $("contaBg").hidden = true; document.body.style.overflow = ""; }
+$("contaBtn").addEventListener("click", abrirConta);
+$("contaX").addEventListener("click", fecharConta);
+$("contaBg").addEventListener("click", e => { if (e.target === $("contaBg")) fecharConta(); });
+$("contaBio").addEventListener("change", async e => {
+  if (e.target.checked) { try { await bioAtivar(); toast(`${bioNome()} ligado: na próxima vez o app abre com ${bioNome()}.`); } catch (err) { e.target.checked = false; toast(`Não foi possível ligar o ${bioNome()}.`, true); } }
+  else { store.del("luminar_bio"); toast(`${bioNome()} desligado.`); }
+});
+async function atualizarEu(){
+  try {
+    const j = await api("eu"); const mudou = j.perfil !== SES.perfil;
+    Object.assign(SES, { id: j.id, nome: j.nome, cargo: j.cargo, perfil: j.perfil, unidade: j.unidade, temCracha: j.temCracha });
+    store.set("luminar_sessao", JSON.stringify(SES));
+    if (mudou) { cacheLimpar(); aplicarPerfil(); go(pode(view) ? view : "inicio"); }
+  } catch (e) {}
+}
+
 /* ---------- início ---------- */
-function boot(){ const h = location.hash.slice(1); go(TITLES[h] ? h : "inicio"); }
+function boot(){ iniciado = true; const h = location.hash.slice(1); go(TITLES[h] && pode(h) ? h : "inicio"); }
 if (!API || API.indexOf("http") !== 0) { boot(); toast("Falta configurar a URL do Apps Script no config.js.", true); }
-else if (!PIN) showGate();
-else boot();
+else if (!TK) showGate();
+else { aplicarPerfil(); tkSW(TK); if (bioAtivo()) travar(); else boot(); atualizarEu(); pushReassociar(); }
 }
 </script>
 </body>
