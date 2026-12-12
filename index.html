@@ -493,7 +493,8 @@ fieldset.f{border:0;margin:0 0 14px;padding:0}
 .mp-nav span{font-size:13px;color:#c9d2ea}
 .mp-nav .tx{flex:1;min-width:0}
 .mp-nav a,.mp-nav button{flex:none}
-.mp-nav a{color:#F5C518;font:700 12px Inter,sans-serif;text-decoration:none;border:1px solid rgba(245,197,24,.5);border-radius:10px;padding:8px}
+.mp-nav .ver{color:#F5C518;background:transparent;font:700 12px Inter,sans-serif;border:1px solid rgba(245,197,24,.5);border-radius:10px;padding:8px;min-height:36px;cursor:pointer}
+.mp-nav small{display:block;font:600 12px Inter,sans-serif;color:#F5C518;margin-top:2px}
 .mp-nav .x{width:36px;height:36px;border-radius:10px;border:0;background:rgba(255,255,255,.1);color:#fff;font-size:20px;cursor:pointer}
 .mk{width:34px;height:34px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);display:grid;place-items:center;border:2px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,.4)}
 .mk i{transform:rotate(45deg);font:800 12px Inter,sans-serif;color:#fff;font-style:normal}
@@ -549,8 +550,8 @@ fieldset.f{border:0;margin:0 0 14px;padding:0}
   <div class="mp-hint" id="mpHint" hidden>Toque no mapa onde fica o ponto</div>
   <div class="mp-nav" id="mpNav" hidden aria-live="polite">
     <span class="arw"><svg id="mpArw" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4"/><path d="M5 11l7-7 7 7"/></svg></span>
-    <div class="tx"><b id="mpNavN">—</b><span id="mpNavD">—</span></div>
-    <a id="mpNavG" href="#" target="_blank" rel="noopener noreferrer">Rota</a>
+    <div class="tx"><b id="mpNavN">—</b><span id="mpNavD">—</span><small id="mpNavR"></small></div>
+    <button type="button" class="ver" id="mpNavV" aria-label="Ver a rota inteira">Ver rota</button>
     <button type="button" class="x" id="mpNavX" aria-label="Parar de seguir">×</button>
   </div>
 </section>
@@ -1782,21 +1783,76 @@ function alvoPos(){
   if (alvo.tipo === "ponto") { const p = pontos.find(x => x.row === alvo.id); return p ? { nome: p.nome, pos: [p.lat, p.lng] } : null; }
   const p = pessoas.find(x => x.id === alvo.id); return p ? { nome: tc(p.nome), pos: [p.lat, p.lng], t: p.t } : null;
 }
-function seguir(a){ alvo = a; iniciarGPS(); atualizarNav(); const t = alvoPos(); if (t && mapa) { const pts = minhaPos ? [minhaPos, t.pos] : [t.pos]; if (pts.length > 1) mapa.fitBounds(pts, { padding: [70, 70], maxZoom: 18 }); else mapa.setView(t.pos, 18); } }
+// rota a pé dentro do app (OpenStreetMap / FOSSGIS); sem rota, cai para a linha reta
+let rota = null, rotaBusca = 0, rotaLayers = [], rotaAjustada = false;
+const ROTA_URL = "https://routing.openstreetmap.de/routed-foot/route/v1/foot/";
+const MOD = { left: "vire à esquerda", right: "vire à direita", "slight left": "siga levemente à esquerda", "slight right": "siga levemente à direita", "sharp left": "vire bem à esquerda", "sharp right": "vire bem à direita", straight: "siga em frente", uturn: "faça o retorno" };
+function instrucao(st){
+  if (!st) return "";
+  if (st.tipo === "arrive") return "você chega ao destino";
+  if (st.tipo === "roundabout" || st.tipo === "rotary") return "entre na rotatória" + (st.nome ? " para a " + st.nome : "");
+  const m = MOD[st.mod] || "siga em frente";
+  return m + (st.nome ? (/frente/.test(m) ? " pela " : " na ") + st.nome : "");
+}
+function pertoIdx(c){ let k = 0, best = Infinity; for (let i = 0; i < c.length; i++) { const d = distM(minhaPos, c[i]); if (d < best) { best = d; k = i; } } return { k, d: best }; }
+async function buscarRota(t){
+  if (!minhaPos || !navigator.onLine || Date.now() - rotaBusca < 8000) return;
+  rotaBusca = Date.now();
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 9000);
+  try {
+    const u = `${ROTA_URL}${minhaPos[1]},${minhaPos[0]};${t.pos[1]},${t.pos[0]}?overview=full&geometries=geojson&steps=true`;
+    const j = await (await fetch(u, { signal: ctl.signal })).json();
+    const r = j.routes && j.routes[0]; if (!r || j.code !== "Ok") throw new Error("sem rota");
+    const c = r.geometry.coordinates.map(x => [x[1], x[0]]);
+    const ix = p => { let k = 0, best = Infinity; c.forEach((q, i) => { const d = distM(p, q); if (d < best) { best = d; k = i; } }); return k; };
+    const steps = r.legs[0].steps.filter(x => x.maneuver.type !== "depart").map(x => ({ tipo: x.maneuver.type, mod: x.maneuver.modifier, nome: x.name, idx: ix([x.maneuver.location[1], x.maneuver.location[0]]) }));
+    rota = { c, steps, dest: t.pos.slice(), alvo: alvo && (alvo.tipo + alvo.id) };
+    if (mapa && !rotaAjustada) { rotaAjustada = true; mapa.fitBounds(c.concat([minhaPos, t.pos]), { padding: [60, 60], maxZoom: 18 }); }
+    atualizarNav();
+  } catch (e) { /* sem internet ou sem caminho: fica a linha reta */ }
+  finally { clearTimeout(to); }
+}
+function limparRota(){ rotaLayers.forEach(l => mapa && mapa.removeLayer(l)); rotaLayers = []; if (linha && mapa) { mapa.removeLayer(linha); linha = null; } }
+function seguir(a){
+  alvo = a; rota = null; rotaAjustada = false; rotaBusca = 0; iniciarGPS(); atualizarNav();
+  const t = alvoPos(); if (t && mapa) { const pts = minhaPos ? [minhaPos, t.pos] : [t.pos]; if (pts.length > 1) mapa.fitBounds(pts, { padding: [70, 70], maxZoom: 18 }); else mapa.setView(t.pos, 18); }
+}
 function atualizarNav(){
   const t = alvoPos();
-  if (linha && mapa) { mapa.removeLayer(linha); linha = null; }
-  if (!alvo) { $("mpNav").hidden = true; return; }
-  if (!t) { $("mpNav").hidden = false; $("mpNavN").textContent = alvo.tipo === "pessoa" ? "A pessoa parou de compartilhar" : "Ponto removido"; $("mpNavD").textContent = "Toque em × para fechar"; return; }
+  limparRota();
+  if (!alvo) { $("mpNav").hidden = true; rota = null; return; }
+  if (!t) { $("mpNav").hidden = false; $("mpNavN").textContent = alvo.tipo === "pessoa" ? "A pessoa parou de compartilhar" : "Ponto removido"; $("mpNavD").textContent = "Toque em × para fechar"; $("mpNavR").textContent = ""; return; }
   $("mpNav").hidden = false; $("mpNavN").textContent = t.nome;
-  $("mpNavG").href = `https://www.google.com/maps/dir/?api=1&destination=${t.pos[0]},${t.pos[1]}&travelmode=walking`;
-  if (!minhaPos) { $("mpNavD").textContent = "Procurando a sua localização…"; return; }
-  const d = distM(minhaPos, t.pos), r = rumo(minhaPos, t.pos);
+  if (!minhaPos) { $("mpNavD").textContent = "Procurando a sua localização…"; $("mpNavR").textContent = ""; return; }
+  const reta = distM(minhaPos, t.pos);
+  if (reta < 15) { $("mpNavD").textContent = "Você chegou!"; $("mpNavR").textContent = ""; $("mpArw").style.transform = "rotate(0deg)"; return; }
+  const visto = t.t ? ` · posição ${ha(Math.round((Date.now() - t.t) / 1000))}` : "";
+  // rota velha? (o destino andou, eu saí do caminho ou mudou o alvo)
+  if (rota && (rota.alvo !== alvo.tipo + alvo.id || distM(rota.dest, t.pos) > 25 || pertoIdx(rota.c).d > 35)) { if (Date.now() - rotaBusca > 8000) rota = null; }
+  if (!rota) buscarRota(t);
+  if (rota && mapa) {
+    const { k } = pertoIdx(rota.c), c = rota.c;
+    let falta = distM(minhaPos, c[k]); for (let i = k; i < c.length - 1; i++) falta += distM(c[i], c[i + 1]);
+    falta += distM(c[c.length - 1], t.pos);
+    const prox = rota.steps.find(x => x.idx > k) || rota.steps[rota.steps.length - 1];
+    let ate = distM(minhaPos, c[k]); for (let i = k; i < Math.min(prox ? prox.idx : k, c.length - 1); i++) ate += distM(c[i], c[i + 1]);
+    const r = rumo(minhaPos, c[Math.min(k + 1, c.length - 1)] || t.pos);
+    $("mpArw").style.transform = `rotate(${r}deg)`;
+    $("mpNavD").textContent = prox ? (ate < 20 ? instrucao(prox).replace(/^./, x => x.toUpperCase()) : `Em ${fmtD(ate)}, ${instrucao(prox)}`) : "Siga a linha amarela";
+    $("mpNavR").textContent = `${fmtD(falta)} · ${Math.max(1, Math.round(falta / 75))} min a pé${visto}`;
+    rotaLayers.push(L.polyline([minhaPos].concat(c.slice(k)), { color: "#0B1638", weight: 9, opacity: .55, interactive: false }).addTo(mapa));
+    rotaLayers.push(L.polyline([minhaPos].concat(c.slice(k)), { color: "#F5C518", weight: 5, interactive: false }).addTo(mapa));
+    if (distM(c[c.length - 1], t.pos) > 8) rotaLayers.push(L.polyline([c[c.length - 1], t.pos], { color: "#F5C518", weight: 4, dashArray: "6 8", interactive: false }).addTo(mapa));
+    return;
+  }
+  const r = rumo(minhaPos, t.pos);
   $("mpArw").style.transform = `rotate(${r}deg)`;
-  $("mpNavD").textContent = d < 15 ? "Você chegou!" : `${fmtD(d)} para o ${DIRS[Math.round(r / 45) % 8]}` + (t.t ? ` · posição ${ha(Math.round((Date.now() - t.t) / 1000))}` : "");
+  $("mpNavD").textContent = `${fmtD(reta)} para o ${DIRS[Math.round(r / 45) % 8]}`;
+  $("mpNavR").textContent = (navigator.onLine ? "Calculando o caminho…" : "Sem internet: seguindo em linha reta") + visto;
   if (mapa) linha = L.polyline([minhaPos, t.pos], { color: "#F5C518", weight: 4, dashArray: "8 8", interactive: false }).addTo(mapa);
 }
-$("mpNavX").addEventListener("click", () => { alvo = null; atualizarNav(); });
+$("mpNavV").addEventListener("click", () => { const t = alvoPos(); if (!mapa || !t) return; const pts = (rota ? rota.c : []).concat(minhaPos ? [minhaPos] : [], [t.pos]); if (pts.length > 1) mapa.fitBounds(pts, { padding: [60, 60], maxZoom: 18 }); else mapa.setView(t.pos, 18); });
+$("mpNavX").addEventListener("click", () => { alvo = null; rota = null; atualizarNav(); });
 
 // cadastro de pontos
 function abrirPonto(p, pos){
