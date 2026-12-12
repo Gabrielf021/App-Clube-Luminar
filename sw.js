@@ -1,5 +1,5 @@
 // Luminar DSA — cache para abrir o app sem internet
-const CACHE = "luminar-v12";
+const CACHE = "luminar-v13";
 const TILES = "luminar-tiles-v1";
 const SHELL = ["./", "index.html", "config.js", "logo.jpg", "icon-180.png", "icon-192.png", "icon-512.png", "manifest.webmanifest", "vendor/qrcode.js", "vendor/jsqr.js", "vendor/leaflet/leaflet.js", "vendor/leaflet/leaflet.css"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });

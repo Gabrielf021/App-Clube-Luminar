@@ -2154,11 +2154,16 @@ function travar(){
   travado = true; $("bio").hidden = false; $("bioMsg").textContent = "";
   $("bioN").textContent = `Olá, ${primeiro(SES.nome)}!`; $("bioTx").textContent = `Use o ${bioNome()} para abrir o app.`;
   $("bioGo").textContent = `Entrar com ${bioNome()}`; $("lxFab").hidden = true;
+  setTimeout(() => desbloquear(true), 300); // tenta abrir o Face ID sozinho; se o iPhone não deixar, fica o botão
 }
-$("bioGo").addEventListener("click", async () => {
+let desbloqueando = false;
+async function desbloquear(auto){
+  if (desbloqueando || !travado) return; desbloqueando = true;
   try { await bioVerificar(); travado = false; $("bio").hidden = true; $("lxFab").hidden = view === "mapa"; if (!iniciado) boot(); else refresh(); }
-  catch (err) { $("bioMsg").textContent = `Não deu certo. Tente de novo ou entre com o PIN.`; }
-});
+  catch (err) { if (!auto) $("bioMsg").textContent = `Não deu certo. Tente de novo ou entre com o PIN.`; }
+  finally { desbloqueando = false; }
+}
+$("bioGo").addEventListener("click", () => desbloquear(false));
 $("bioPin").addEventListener("click", () => { $("bio").hidden = true; travado = false; sairSessao("Digite o seu PIN pessoal."); });
 async function abrirConta(){
   if (!SES) return;
