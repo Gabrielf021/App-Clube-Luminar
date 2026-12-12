@@ -1,0 +1,1438 @@
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+{
+/* ---------- base ---------- */
+const API = (window.LUMINAR_API_URL || "").trim();
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store = { get(k){try{return localStorage.getItem(k)}catch(e){return null}}, set(k,v){try{localStorage.setItem(k,v)}catch(e){}}, del(k){try{localStorage.removeItem(k)}catch(e){}} };
+const today = () => { const d = new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
+const money = s => { const n = parseFloat(String(s ?? "").replace(/R\$|\s/g,"").replace(/\.(?=\d{3}(\D|$))/g,"").replace(",",".")); return isFinite(n) ? Math.round(n*100)/100 : NaN; };
+const num = s => { const n = money(String(s ?? "").replace("%","")); return isFinite(n) ? n : 0; };
+const brl = n => n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+let SES = null; try { SES = JSON.parse(store.get("luminar_sessao") || "null"); } catch (e) { SES = null; }
+let TK = (SES && SES.token) || "";
+store.del("luminar_pin");
+const perfil = () => (SES && SES.perfil) || "";
+const ehDirecao = () => perfil() === "Direção";
+const NAV = { "Direção": ["inicio", "lancar", "mapa", "camisetas", "barracas", "crachas"], "Diretoria": ["inicio", "unidade", "mapa", "evento", "cracha"], "Apoio": ["inicio", "cozinha", "mapa", "evento", "cracha"] };
+const PODE = { "Diretoria": ["inicio", "unidade", "mapa", "evento", "cracha", "provas", "cozinha", "checklist", "avisos"], "Apoio": ["inicio", "cozinha", "mapa", "evento", "cracha", "checklist", "avisos", "provas"] };
+const pode = v => ehDirecao() || (PODE[perfil()] || []).includes(v);
+async function tkSW(t){ try { const c = await caches.open("luminar-auth"); const u = k => new URL(k, location.href).href; if (t) { await c.put(u("tk-luminar"), new Response(t)); await c.put(u("api-luminar"), new Response(API)); } else { await c.delete(u("tk-luminar")); } } catch (e) {} }
+
+class ApiError extends Error { constructor(m, code){ super(m); this.code = code; } }
+/* cache local: cada aba aparece na hora com os últimos dados e depois se atualiza */
+const CACHE_ACOES = ["mapa", "inicio", "pagamentos", "painel", "camisetas", "barracas", "provas", "membros", "unidade", "evento", "cozinha", "checklist", "avisos"];
+let modoCache = false, avisouOffline = false;
+const cacheLer = a => { try { const v = localStorage.getItem("luminar_c_" + a); return v ? JSON.parse(v) : null; } catch (e) { return null; } };
+const cacheGravar = (a, j) => { try { localStorage.setItem("luminar_c_" + a, JSON.stringify(j)); } catch (e) {} };
+const cacheLimpar = () => { try { Object.keys(localStorage).filter(k => k.indexOf("luminar_c_") === 0).forEach(k => localStorage.removeItem(k)); } catch (e) {} };
+let frescoProx = false;
+async function api(action, data, post){
+  const cacheavel = !post && !data && CACHE_ACOES.includes(action);
+  if (cacheavel && modoCache) { const c = cacheLer(action); if (c) return c; }
+  if (!API || API.indexOf("http") !== 0) throw new ApiError("O app ainda não foi ligado ao Apps Script. Edite o arquivo config.js.", "config");
+  let res;
+  try {
+    const base = action === "login" ? { action } : { action, tk: TK };
+    if (!post && frescoProx && action !== "login") { base.fresco = 1; frescoProx = false; }
+    if (post) {
+      res = await fetch(API, { method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body: JSON.stringify(Object.assign(base, data || {})) });
+    } else {
+      res = await fetch(API + "?" + new URLSearchParams(Object.assign(base, data || {})));
+    }
+  } catch (e) { throw new ApiError("Sem conexão. Verifique a internet e tente de novo.", "net"); }
+  let j; try { j = await res.json(); } catch (e) { throw new ApiError("Resposta inesperada do Apps Script. Confira a implantação.", "bad"); }
+  if (!j.ok) { if (j.code === "pin" && TK) sairSessao("A sua sessão terminou. Digite o seu PIN de novo."); throw new ApiError(j.error || "Erro.", j.code); }
+  if (post) Object.keys(loaded).forEach(k => { if (k !== view) delete loaded[k]; });
+  if (cacheavel) cacheGravar(action, j);
+  return j;
+}
+
+let toastTimer;
+function toast(msg, err, undo){
+  const t = $("toast"); $("toastTxt").textContent = msg; t.className = "toast" + (err ? " err" : ""); t.hidden = false;
+  const b = $("toastBtn"); b.hidden = !undo; b.onclick = undo ? async () => { t.hidden = true; await undo(); } : null;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, undo ? 9000 : 4000);
+}
+
+/* ---------- LOGIN ---------- */
+function showGate(msg){ $("gate").hidden = false; const lf = $("lxFab"); if (lf) lf.hidden = true; $("gateMsg").textContent = msg || ""; setTimeout(() => $("pin").focus(), 50); }
+function sairSessao(msg){
+  SES = null; TK = ""; store.del("luminar_sessao"); store.del("luminar_lactea"); cacheLimpar(); tkSW(null);
+  lxMsgs = []; mcAtual = null; uSelU = ""; Object.keys(loaded).forEach(k => delete loaded[k]);
+  try { fecharConta(); } catch (e) {}
+  showGate(msg);
+}
+function entrar(j){
+  SES = { token: j.token, id: j.id, nome: j.nome, cargo: j.cargo, perfil: j.perfil, unidade: j.unidade, temCracha: j.temCracha };
+  TK = j.token; store.set("luminar_sessao", JSON.stringify(SES)); tkSW(TK);
+  cacheLimpar(); Object.keys(loaded).forEach(k => delete loaded[k]);
+  $("gate").hidden = true; $("pin").value = ""; $("lxFab").hidden = false;
+  aplicarPerfil(); boot(); pushReassociar();
+  toast(`Olá, ${primeiro(j.nome)}! Você entrou como ${j.perfil === "Direção" ? "direção" : j.perfil === "Apoio" ? "apoio" : "diretoria"}.`);
+}
+$("gateForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const v = $("pin").value.replace(/\D/g, "");
+  if (v.length < 4) { $("gateMsg").textContent = "Digite o seu PIN (6 números)."; return; }
+  const b = $("gateGo"); b.disabled = true; b.textContent = "Entrando…"; $("gateMsg").textContent = "";
+  try { entrar(await api("login", { pin: v }, true)); }
+  catch (err) { $("gateMsg").textContent = err.message; }
+  finally { b.disabled = false; b.textContent = "Entrar"; }
+});
+$("logout").addEventListener("click", async () => { const b = $("logout"); b.disabled = true; await desativarPush(); store.del("luminar_bio"); b.disabled = false; sairSessao("Digite o seu PIN pessoal para entrar."); });
+
+/* ---------- navegação ---------- */
+const TITLES = { inicio:"Início", lancar:"Pagamentos", painel:"Painel do Campori", camisetas:"Camisetas", barracas:"Barracas", crachas:"Crachás", provas:"Provas DSA", mapa:"Mapa do Parque", unidade:"Minha unidade", evento:"Campori DSA", cozinha:"Cozinha", checklist:"O que levar", avisos:"Avisos", acessos:"Acessos", cracha:"Meu crachá" };
+let view = "inicio";
+const loaded = {};
+let pilha = [];
+const ehAba = v => (NAV[perfil()] || NAV.Diretoria).includes(v);
+function go(v, opt){
+  if (!TITLES[v] || !pode(v)) v = "inicio";
+  const ant = view, aba = ehAba(v);
+  if (!(opt && opt.pop)) {
+    if (aba) { pilha = []; history.replaceState({ v }, "", "#" + v); }
+    else if (v !== ant || !pilha.length) { pilha.push(ant && ant !== v ? ant : "inicio"); history.pushState({ v }, "", "#" + v); }
+  }
+  $("voltar").hidden = aba; $("logoTop").hidden = !aba;
+  view = v;
+  const tabV = document.querySelector(`.nav button[data-v="${v}"]`) ? v : "inicio";
+  document.querySelectorAll(".nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.v === tabV));
+  document.querySelectorAll(".view").forEach(s => s.hidden = s.id !== "v-" + v);
+  $("title").textContent = TITLES[v];
+  window.scrollTo(0, 0);
+  document.body.classList.toggle("no-scroll", v === "mapa");
+  const lf = $("lxFab"); if (lf && TK && !travado) lf.hidden = v === "mapa";
+  if (v !== "mapa" && navegando) sairNav(false);
+  if (v !== "mapa" && typeof pararGPS === "function" && !compartilhando()) pararGPS();
+  refresh();
+}
+document.querySelectorAll(".nav button").forEach(b => b.addEventListener("click", () => go(b.dataset.v)));
+window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (h && h !== view && TITLES[h] && TK && !travado) go(h); });
+// Voltar: botão no topo, botão "voltar" do Android e gesto de puxar da borda esquerda no iPhone
+window.addEventListener("popstate", e => {
+  if (!TK || travado) return;
+  const h = (e.state && e.state.v) || location.hash.slice(1) || "inicio";
+  pilha.pop(); go(TITLES[h] ? h : "inicio", { pop: true });
+});
+function voltar(){ if (pilha.length) history.back(); else go("inicio"); }
+$("voltar").addEventListener("click", voltar);
+(() => {
+  let x0 = 0, y0 = 0, ok = false;
+  document.addEventListener("touchstart", e => { const t = e.touches[0]; ok = !$("voltar").hidden && t.clientX < 28 && instalado; x0 = t.clientX; y0 = t.clientY; }, { passive: true });
+  document.addEventListener("touchend", e => { if (!ok) return; ok = false; const t = e.changedTouches[0]; if (t.clientX - x0 > 70 && Math.abs(t.clientY - y0) < 60) voltar(); }, { passive: true });
+})();
+const VIEW_ACAO = { mapa: "mapa", inicio: "inicio", lancar: "pagamentos", painel: "painel", camisetas: "camisetas", barracas: "barracas", provas: "provas", crachas: "membros", unidade: "unidade", evento: "evento", cozinha: "cozinha", checklist: "checklist", avisos: "avisos" };
+function carregarView(v){
+  if (v === "inicio") return loadInicio();
+  if (v === "lancar") return loadLanc();
+  if (v === "barracas") return loadBarr();
+  if (v === "provas") return loadProvas();
+  if (v === "crachas") return loadCrachas();
+  if (v === "painel") return loadPainel();
+  if (v === "camisetas") return loadCam();
+  if (v === "mapa") return loadMapa();
+  if (v === "unidade") return loadUnidade();
+  if (v === "evento") return loadEvento();
+  if (v === "cozinha") return loadCozinha();
+  if (v === "checklist") return loadChecklist();
+  if (v === "avisos") return loadAvisos();
+  if (v === "acessos") return loadAcessos();
+  if (v === "cracha") return loadCracha();
+}
+async function comCache(v){ modoCache = true; try { await carregarView(v); } finally { modoCache = false; } }
+let refreshSeq = 0;
+async function refresh(){
+  const v = view, acao = VIEW_ACAO[v], seq = ++refreshSeq;
+  const r = $("refresh"); r.classList.add("spin");
+  const salvo = acao && !(v === "unidade" && uSelU) ? cacheLer(acao) : null;
+  try {
+    if (salvo) { try { await comCache(v); loaded[v] = true; } catch (e) {} }   // 1) mostra na hora o que já estava salvo
+    if (!acao) { await carregarView(v); loaded[v] = true; return; }
+    if (v === "unidade" && uSelU) { await carregarView(v); loaded[v] = true; return; }
+    const novo = await api(acao);                                             // 2) busca a versão nova
+    avisouOffline = false;
+    if (!salvo || JSON.stringify(novo) !== JSON.stringify(salvo)) {            // 3) redesenha só se mudou
+      if (seq === refreshSeq && view === v) await comCache(v);
+    }
+    loaded[v] = true;
+  } catch (err) {
+    if (err.code === "pin") return;
+    if (salvo && err.code === "net") { if (!avisouOffline) { toast("Sem internet: mostrando os últimos dados salvos."); avisouOffline = true; } }
+    else toast(err.message, true);
+  }
+  finally { if (seq === refreshSeq) r.classList.remove("spin"); }
+}
+$("refresh").addEventListener("click", () => { frescoProx = true; refresh(); });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { saiuEm = Date.now(); return; }
+  if (!TK) return;
+  if (bioAtivo() && saiuEm && Date.now() - saiuEm > 5 * 60 * 1000 && !travado) { travar(); return; }
+  if (travado) return;
+  Object.keys(loaded).forEach(k => delete loaded[k]); refresh();
+});
+
+/* ---------- LANÇAR ---------- */
+let inscritos = [], picked = [], lancs = [], editRow = null;
+$("lData").value = today();
+function renderChips(){
+  $("lChips").innerHTML = picked.map((n,i) => `<span class="chip"><span>${esc(n)}</span><button type="button" data-i="${i}" aria-label="Remover ${esc(n)}">×</button></span>`).join("");
+  const v = money($("lValor").value);
+  $("lSplit").textContent = picked.length > 1 && isFinite(v) ? `Dividido: ${brl(Math.round(v/picked.length*100)/100)} para cada um (${picked.length} linhas).` : "";
+  $("lGo").disabled = !picked.length;
+}
+async function loadLanc(dados){
+  const j = dados || await api("pagamentos");
+  if (dados) cacheGravar("pagamentos", dados);
+  inscritos = j.inscritos || []; lancs = j.lancamentos || [];
+  const s = $("lInsc"); s.disabled = false;
+  s.innerHTML = '<option value="">Escolha o inscrito…</option>' + inscritos.map(n => `<option>${esc(n)}</option>`).join("");
+  $("lList").innerHTML = lancs.length ? lancs.slice(0,10).map(r => `<li class="it"><span class="n">${esc(r.para || "—")}</span><span class="v">${esc(r.valor)}</span><span class="d">${esc(r.data)}${r.quem ? " · pago por " + esc(r.quem) : ""}${r.obs ? " · " + esc(r.obs) : ""}</span><button type="button" class="fix" data-row="${r.row}">Corrigir ou excluir</button></li>`).join("") : '<li class="empty">Nenhum lançamento ainda.</li>';
+  renderChips();
+}
+$("lInsc").addEventListener("change", e => { const n = e.target.value; if (n && !(editRow && picked.length) && !picked.includes(n)) picked.push(n); else if (n && editRow) picked = [n]; e.target.value = ""; renderChips(); });
+$("lChips").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; picked.splice(+b.dataset.i, 1); renderChips(); });
+$("lValor").addEventListener("input", renderChips);
+const toISO = t => { const m = String(t||"").match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? `${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}` : today(); };
+function startEdit(row){
+  const r = lancs.find(x => x.row === row); if (!r) return;
+  editRow = row; $("lEdit").hidden = false; $("lEditTxt").textContent = "Corrigindo lançamento";
+  $("lValor").value = String(r.valor || "").replace(/R\$\s?/, ""); $("lData").value = toISO(r.data); $("lQuem").value = r.quem || ""; $("lObs").value = r.obs || "";
+  picked = r.para ? [r.para] : []; renderChips();
+  $("lGo").textContent = "Salvar correção"; const d = $("lDel"); d.hidden = false; d.dataset.armed = ""; d.textContent = "Excluir este lançamento";
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+function endEdit(){
+  editRow = null; $("lEdit").hidden = true; $("lDel").hidden = true; $("lGo").textContent = "Lançar na planilha";
+  picked = []; $("lValor").value = ""; $("lQuem").value = ""; $("lObs").value = ""; $("lData").value = today(); renderChips();
+}
+$("lList").addEventListener("click", e => { const b = e.target.closest("button.fix"); if (b) startEdit(+b.dataset.row); });
+$("lCancel").addEventListener("click", endEdit);
+$("lDel").addEventListener("click", async () => {
+  const b = $("lDel"); if (!editRow) return;
+  if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "Toque de novo para confirmar"; return; }
+  b.disabled = true;
+  try { const j = await api("excluir", { rows: [editRow] }, true); endEdit(); toast("Lançamento excluído."); await loadLanc(j); delete loaded.painel; }
+  catch (err) { toast(err.message, true); } finally { b.disabled = false; }
+});
+$("lForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const v = money($("lValor").value), d = $("lData").value;
+  if (!isFinite(v) || v <= 0) { toast("Digite um valor válido.", true); $("lValor").focus(); return; }
+  if (!d) { toast("Escolha a data.", true); return; }
+  if (!picked.length) { toast("Escolha o inscrito.", true); return; }
+  const b = $("lGo"); b.disabled = true; const lbl = b.textContent; b.textContent = editRow ? "Salvando…" : "Lançando…";
+  const base = { data: d, quem: $("lQuem").value.trim(), valor: v, obs: $("lObs").value.trim() };
+  try {
+    if (editRow) {
+      if (picked.length !== 1) throw new ApiError("Na correção, deixe só um inscrito.");
+      const j = await api("editar", Object.assign({ row: editRow, inscrito: picked[0] }, base), true);
+      endEdit(); toast("Lançamento corrigido."); await loadLanc(j);
+    } else {
+      // aparece na lista na hora; a planilha é gravada em segundo plano
+      const sel = picked.slice(), who = sel.join(", "), cada = Math.round(v / sel.length * 100) / 100, guard = Object.assign({}, base);
+      endEdit(); b.disabled = false; b.textContent = "Lançar na planilha";
+      $("lList").insertAdjacentHTML("afterbegin", sel.map(n => `<li class="it pend"><span class="n">${esc(n)}</span><span class="v">${esc(brl(cada))}</span><span class="d">${esc(d.split("-").reverse().join("/"))} · salvando na planilha…</span></li>`).join(""));
+      toast(`Lançando ${brl(cada)} para ${who}…`);
+      try {
+        const j = await api("lancar", Object.assign({ inscritos: sel }, guard), true);
+        const rows = j.linhas; await loadLanc(j);
+        toast(`Lançado ${brl(j.cada)} para ${who}.`, false, async () => {
+          try { await loadLanc(await api("excluir", { rows }, true)); toast("Lançamento desfeito."); } catch (err) { toast(err.message, true); }
+        });
+      } catch (err) {
+        picked = sel; $("lValor").value = String(guard.valor).replace(".", ","); $("lData").value = guard.data; $("lQuem").value = guard.quem; $("lObs").value = guard.obs; renderChips();
+        document.querySelectorAll("#lList .pend").forEach(x => x.remove());
+        toast(`Não lançou: ${err.message}`, true);
+      }
+    }
+    delete loaded.painel;
+  } catch (err) { toast(err.message, true); }
+  finally { b.disabled = !picked.length; if (b.textContent.endsWith("…")) b.textContent = editRow ? "Salvar correção" : "Lançar na planilha"; }
+});
+
+/* ---------- PAINEL ---------- */
+const COLS = { "Quitado":"#1f7a45", "Em andamento":"#F5C518", "Só iniciou":"#e08a2e", "Sem pagamento":"#b3261e", "Isento":"#8a93a8" };
+let owe = [], oweAll = false;
+async function loadPainel(){
+  const j = await api("painel");
+  const meta = num(j.meta), pago = num(j.pago), falta = num(j.falta), pct = meta ? pago / meta * 100 : 0;
+  $("pPago").textContent = brl(pago); $("pMeta").textContent = "de " + brl(meta) + " (meta total)";
+  $("pBar").style.width = Math.min(100, pct) + "%";
+  $("pFalta").textContent = brl(falta); $("pPct").textContent = pct.toLocaleString("pt-BR",{maximumFractionDigits:1}) + "%";
+  $("pQuit").textContent = j.quitados || "–";
+  const ins = (j.situacao || []).find(x => x.nome === "Inscrição paga"); $("pInsc").textContent = ins ? ins.total : "–";
+  $("pCmp").innerHTML = (j.grupos || []).map(g => { const p = num(g.pago), t = p + num(g.falta), w = t ? p / t * 100 : 0;
+    return `<div><div class="l"><span>${esc(g.nome)}</span><span>${brl(p)} de ${brl(t)}</span></div><div class="track"><i style="width:${w.toFixed(1)}%"></i></div></div>`; }).join("");
+  const st = (j.situacao || []).filter(x => COLS[x.nome]).map(x => ({ n: x.nome, t: num(x.total) }));
+  const tot = st.reduce((a,b) => a + b.t, 0) || 1;
+  $("pStack").innerHTML = st.map(x => `<i style="width:${(x.t/tot*100).toFixed(2)}%;background:${COLS[x.n]}"></i>`).join("");
+  $("pLeg").innerHTML = st.map(x => `<div><span class="dot" style="background:${COLS[x.n]}"></span>${esc(x.n)}<b>${x.t}</b></div>`).join("");
+  const ms = (j.meses || []).map(x => ({ m: x.mes, v: num(x.total) })); const mx = Math.max(1, ...ms.map(x => x.v));
+  $("pMonths").innerHTML = ms.map(x => `<div class="col" title="${esc(x.m)}: ${brl(x.v)}"><div class="bar" style="height:${(x.v/mx*100).toFixed(1)}%"></div><span class="m">${esc(String(x.m).slice(0,1))}</span></div>`).join("");
+  const best = ms.reduce((a,b) => b.v > a.v ? b : a, { v: 0 });
+  $("pBest").textContent = best.v ? `Melhor mês: ${best.m}, com ${brl(best.v)}.` : "";
+  owe = j.semPagamento || []; drawOwe();
+}
+function drawOwe(){
+  const L = oweAll ? owe : owe.slice(0, 8);
+  $("pOwe").innerHTML = L.length ? L.map(x => `<li><span>${esc(x.nome)}<small>${esc(x.categoria)}${x.unidade ? " · " + esc(x.unidade) : ""}</small></span><b>${esc(x.falta || "")}</b></li>`).join("") : "<li><span>Todo mundo já começou a pagar.</span></li>";
+  const m = $("pMore"); m.hidden = owe.length <= 8; m.textContent = oweAll ? "Mostrar menos" : `Ver todos (${owe.length})`;
+}
+$("pMore").addEventListener("click", () => { oweAll = !oweAll; drawOwe(); });
+
+/* ---------- CAMISETAS ---------- */
+const SIZES = ["P","M","G","GG","XG","XGG","Plus size"];
+let cam = [], cS = "all", cC = "all", cSel = null;
+$("cSizesIn").innerHTML = SIZES.map(s => `<label><input type="radio" name="csz" value="${s}"><span>${s === "Plus size" ? "Plus" : s}</span></label>`).join("");
+async function loadCam(){ const j = await api("camisetas"); cam = (j.pessoas || []).sort((a,b) => a.nome.localeCompare(b.nome, "pt-BR")); renderCam(); }
+function renderCam(){
+  const ok = cam.filter(r => r.status === "PAGO");
+  $("cOk").textContent = ok.length; $("cNo").textContent = cam.length - ok.length;
+  const p = cam.length ? Math.round(ok.length / cam.length * 100) : 0;
+  $("cBar").style.width = p + "%"; $("cPct").textContent = `${p}% de ${cam.length} pessoas`;
+  const cnt = {}; ok.forEach(r => { const k = SIZES.find(s => s.toLowerCase() === r.tamanho.toLowerCase()) || (r.tamanho || "?"); cnt[k] = (cnt[k] || 0) + 1; });
+  const order = [...SIZES, ...Object.keys(cnt).filter(k => !SIZES.includes(k) && k !== "?"), "?"].filter(k => cnt[k]);
+  $("cSizes").innerHTML = order.map(k => `<div class="sz"><b>${cnt[k]}</b><span>${k === "?" ? "sem tam." : esc(k === "Plus size" ? "Plus" : k)}</span></div>`).join("");
+  const q = $("cQ").value.trim().toLowerCase();
+  const L = cam.filter(r => (cS === "all" || r.status === cS) && (cC === "all" || r.categoria === cC) && (!q || r.nome.toLowerCase().includes(q)));
+  $("cList").innerHTML = L.length ? L.map(r => `<li><button type="button" data-k="${r.categoria}:${r.row}"><span class="tag${r.tamanho ? "" : " empty"}">${r.tamanho ? esc(r.tamanho === "Plus size" ? "Plus" : r.tamanho) : "?"}</span><span><span class="pn">${esc(r.nome)}</span><span class="pc">${r.categoria === "DIRETORIA" ? "Diretoria" : "Desbravador"}${r.valor ? " · " + esc(r.valor) : ""}${r.obs ? " · " + esc(r.obs) : ""}</span></span><span class="pill ${r.status === "PAGO" ? "ok" : "no"}">${r.status === "PAGO" ? "Pago" : "Pendente"}</span></button></li>`).join("") : '<li class="empty">Ninguém com esse filtro.</li>';
+}
+document.querySelectorAll("[data-cs]").forEach(b => b.addEventListener("click", () => { cS = b.dataset.cs; document.querySelectorAll("[data-cs]").forEach(x => x.setAttribute("aria-pressed", x === b)); renderCam(); }));
+document.querySelectorAll("[data-cc]").forEach(b => b.addEventListener("click", () => { cC = cC === b.dataset.cc ? "all" : b.dataset.cc; document.querySelectorAll("[data-cc]").forEach(x => x.setAttribute("aria-pressed", x.dataset.cc === cC)); renderCam(); }));
+$("cQ").addEventListener("input", renderCam);
+function openSheet(r){
+  cSel = r;
+  $("cNewFields").hidden = !!r; $("cName").textContent = r ? r.nome : "Pessoa nova";
+  $("cSub").textContent = r ? (r.categoria === "DIRETORIA" ? "Diretoria" : "Desbravador") : "Será adicionada na próxima linha livre da tabela.";
+  document.querySelectorAll("input[name=csz]").forEach(i => i.checked = !!r && i.value.toLowerCase() === r.tamanho.toLowerCase());
+  document.querySelectorAll("input[name=cst]").forEach(i => i.checked = i.value === "PAGO");
+  $("cValor").value = r && r.valor ? String(r.valor).replace(/R\$\s?/, "") : "80,00";
+  $("cObs").value = r ? r.obs : ""; $("cNewName").value = "";
+  $("cSheetBg").hidden = false; document.body.style.overflow = "hidden";
+  setTimeout(() => (r ? document.querySelector("input[name=csz]") : $("cNewName")).focus({ preventScroll: true }), 60);
+}
+function closeSheet(){ $("cSheetBg").hidden = true; document.body.style.overflow = ""; }
+$("cList").addEventListener("click", e => { const b = e.target.closest("button[data-k]"); if (!b) return; const [c, row] = b.dataset.k.split(":"); openSheet(cam.find(x => x.categoria === c && x.row == row)); });
+$("cAdd").addEventListener("click", () => openSheet(null));
+$("cClose").addEventListener("click", closeSheet);
+$("cSheetBg").addEventListener("click", e => { if (e.target === $("cSheetBg")) closeSheet(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("cSheetBg").hidden) closeSheet(); });
+document.addEventListener("change", e => { if (e.target.name === "csz" && e.target.checked) $("cValor").value = e.target.value === "Plus size" ? "120,00" : ($("cValor").value === "120,00" ? "80,00" : ($("cValor").value || "80,00")); });
+$("cForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const tam = (document.querySelector("input[name=csz]:checked") || {}).value || "";
+  const st = (document.querySelector("input[name=cst]:checked") || {}).value || "PENDENTE";
+  const v = money($("cValor").value || "80");
+  if (!isFinite(v)) { toast("Valor inválido.", true); return; }
+  const payload = cSel ? { row: cSel.row, categoria: cSel.categoria, nome: cSel.nome } : { categoria: $("cNewCat").value, nome: $("cNewName").value.trim() };
+  if (!payload.nome) { toast("Digite o nome.", true); return; }
+  const dados = Object.assign(payload, { tamanho: tam, status: st, valor: v, obs: $("cObs").value.trim() });
+  closeSheet(); toast(`Salvando ${payload.nome}…`);
+  try { const j = await api("camiseta", dados, true); cacheGravar("camisetas", j);
+    cam = (j.pessoas || []).sort((a,b) => a.nome.localeCompare(b.nome, "pt-BR")); renderCam();
+    toast(`${payload.nome}: ${st === "PAGO" ? "pago" : "pendente"}${tam ? " · " + tam : ""}.`); }
+  catch (err) { toast(`Não salvou ${payload.nome}: ${err.message}`, true); }
+});
+
+/* ---------- utilidades de data e nome ---------- */
+const WD = ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
+const MO = ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
+const WDL = ["domingo","segunda","terça","quarta","quinta","sexta","sábado"];
+const toDate = (iso, hora) => { if (!iso) return null; const [y,m,d] = iso.split("-").map(Number); const [hh,mm] = (hora || "00:00").split(":").map(Number); return new Date(y, m-1, d, hh || 0, mm || 0); };
+const dm = iso => iso ? iso.slice(8,10) + "/" + iso.slice(5,7) : "";
+const dayDiff = iso => { const a = toDate(today()), b = toDate(iso); return Math.round((b - a) / 864e5); };
+const relDay = iso => { const n = dayDiff(iso); return n === 0 ? "hoje" : n === 1 ? "amanhã" : n === -1 ? "ontem" : n > 1 ? `em ${n} dias` : `há ${-n} dias`; };
+const LOW = ["de","da","do","das","dos","e"];
+const tc = s => String(s || "").toLowerCase().split(/\s+/).map((w,i) => i && LOW.includes(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+const curto = s => { const p = String(s || "").trim().split(/\s+/).filter(w => !LOW.includes(w.toLowerCase())); return tc(p.length > 1 ? p[0] + " " + p[p.length-1] : p[0] || ""); };
+
+/* ---------- INÍCIO ---------- */
+let crono = [], tick = null;
+function target(){ const s = crono.find(x => x.tipo === "Saída" && x.data) || crono.filter(x => x.data).slice(-1)[0]; return s ? { d: toDate(s.data, s.hora), ev: s } : null; }
+function drawCount(){
+  const t = target(); if (!t) return;
+  const ms = t.d - new Date();
+  if (ms <= 0) { $("iLbl").textContent = "Chegou a hora"; $("iDays").textContent = "🏕"; $("iUnit").textContent = "Bom Campori, Luminar!"; $("iH").textContent = "0"; $("iM").textContent = "0"; }
+  else {
+    const days = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4);
+    $("iLbl").textContent = days === 0 ? "É hoje! Faltam" : "Faltam";
+    $("iDays").textContent = days; $("iUnit").textContent = (days === 1 ? "dia" : "dias") + " para a saída";
+    $("iH").textContent = h; $("iM").textContent = String(m).padStart(2, "0");
+  }
+  const d = t.d; $("iWhen").textContent = `${WDL[d.getDay()].replace(/^./, c => c.toUpperCase())}, ${dm(t.ev.data)}${t.ev.hora ? " às " + t.ev.hora.replace(":", "h") : ""} · ${t.ev.evento}`;
+}
+async function loadInicio(){
+  const j = await api("inicio");
+  crono = j.cronograma || [];
+  drawCount(); clearInterval(tick); tick = setInterval(drawCount, 30000);
+  const hoje = today();
+  const nx = crono.find(x => x.data && x.data >= hoje && x.tipo !== "Saída") || crono.find(x => x.data && x.data >= hoje);
+  if (nx) { const d = toDate(nx.data);
+    $("iNext").innerHTML = `<div class="cal"><span>${MO[d.getMonth()]}</span><b>${d.getDate()}</b></div><div><span class="badge">${nx.data === hoje ? "Hoje" : "Próximo compromisso"}</span><div class="ev">${esc(nx.evento)}</div><div class="rel">${WDL[d.getDay()].replace(/^./, c => c.toUpperCase())}${nx.hora ? " às " + esc(nx.hora.replace(":", "h")) : ""} · ${relDay(nx.data)}${nx.detalhe ? " · " + esc(nx.detalhe) : ""}</div></div>`;
+  } else $("iNext").innerHTML = `<div style="grid-column:1/-1" class="muted">Nenhum compromisso marcado. Adicione na aba App Cronograma.</div>`;
+  drawAviso(j.aviso); drawDica();
+  if (!ehDirecao()) {
+    const mo = mochila(); $("tMoc").textContent = mo.t ? `${mo.n}/${mo.t}` : "–"; $("tMocB").style.width = (mo.t ? mo.n / mo.t * 100 : 0) + "%"; $("tMocF").textContent = mo.t ? (mo.n === mo.t ? "Tudo pronto" : "itens prontos") : "Toque para ver a lista";
+    const u = j.unidade; $("tUnL").textContent = u ? u.unidade : "Minha unidade";
+    $("tUnQ").textContent = u ? `${u.quitados}/${u.total}` : "–"; $("tUnF").textContent = u ? `quitados · ${u.camisetas} com camiseta · ${u.barracas} com barraca` : "Sem unidade na aba App Membros";
+  } else {
+  const p = j.pagamentos || {}, meta = num(p.meta), pago = num(p.pago), pct = meta ? pago / meta * 100 : 0;
+  $("tPago").textContent = pago >= 1000 ? "R$ " + (pago/1000).toLocaleString("pt-BR",{maximumFractionDigits:1}) + " mil" : brl(pago); $("tBar").style.width = Math.min(100, pct) + "%";
+  $("tPct").textContent = pct.toLocaleString("pt-BR", { maximumFractionDigits: 0 }) + "% da meta";
+  $("tSem").textContent = p.semPagamento ?? "–"; $("tSemT").className = "tile" + (p.semPagamento > 0 ? " warn" : " good");
+  $("tQuit").textContent = (p.quitados || "0") + " já quitaram";
+  const c = j.camisetas;
+  $("tCam").textContent = c ? `${c.pagos}/${c.total}` : "–"; $("tCamF").textContent = c ? `${c.total - c.pagos} pendentes` : "Sem dados";
+  $("tCamT").className = "tile" + (c && c.pagos === c.total ? " good" : "");
+  const b = j.barracas;
+  $("tBarr").textContent = b ? b.semBarraca : "–";
+  $("tBarF").textContent = b ? (b.pendencias ? `${b.pendencias} barraca${b.pendencias > 1 ? "s" : ""} com pendência` : "Todas as barracas completas") : "Sem dados";
+  $("tBarT").className = "tile" + (b && b.semBarraca === 0 ? " good" : b && b.semBarraca > 0 ? " warn" : "");
+  }
+  const sorted = crono.filter(x => x.data).concat(crono.filter(x => !x.data));
+  let nowSet = false;
+  $("iTl").innerHTML = sorted.map(x => {
+    let cls = "";
+    if (!x.data) cls = "tbd"; else if (x.data < hoje) cls = "past"; else if (!nowSet) { cls = "now"; nowSet = true; }
+    if (x.tipo === "Saída") cls += " big";
+    const d = x.data ? toDate(x.data) : null;
+    return `<li class="${cls}"><span class="dt">${d ? dm(x.data) + `<small>${WD[d.getDay()]}</small>` : "a conf."}</span><span class="dot"></span><span class="tx"><b>${esc(x.evento)}</b><span>${[x.hora ? x.hora.replace(":", "h") : "", x.detalhe].filter(Boolean).map(esc).join(" · ")}</span></span></li>`;
+  }).join("") || '<li><span></span><span></span><span class="tx">Nada no cronograma ainda.</span></li>';
+}
+document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => go(b.dataset.go)));
+
+/* ---------- BARRACAS ---------- */
+const MASC = ["trovão azul","escorpião"];
+let barr = [], bPeople = [], bSel = null, bOcc = [];
+const tentName = x => x.modelo + (/^\d+$/.test(x.num) ? " · nº " + x.num : x.num ? " · " + x.num : "");
+const pessoa = n => bPeople.find(p => p.nome === n) || { nome: n, unidade: "", categoria: "" };
+const lado = n => { const u = (pessoa(n).unidade || "").toLowerCase(); return !u ? "" : MASC.includes(u) ? "M" : "F"; };
+const ondeEsta = n => barr.find(x => x.ocupantes.includes(n));
+const TENT_IC = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L2 20h20L12 3z"/><path d="M12 3v17"/><path d="M12 20l-4-7"/></svg>';
+async function loadBarr(){ const j = await api("barracas"); barr = j.barracas || []; bPeople = j.pessoas || []; renderBarr(); }
+function renderBarr(){
+  const div = barr.filter(x => x.uso !== "Reservada");
+  const aloc = new Set(); div.forEach(x => x.ocupantes.forEach(n => aloc.add(n)));
+  const sem = bPeople.filter(p => !aloc.has(p.nome));
+  const prontos = div.filter(x => x.situacao !== "Pendência").reduce((a,x) => a + x.cap, 0);
+  const todos = div.reduce((a,x) => a + x.cap, 0);
+  const total = bPeople.length || 1;
+  $("bAloc").textContent = aloc.size; $("bSem").textContent = sem.length; $("bVagas").textContent = prontos;
+  $("bBar").style.width = Math.min(100, aloc.size / total * 100) + "%";
+  const pend = barr.filter(x => x.situacao === "Pendência");
+  let al = "";
+  if (prontos < bPeople.length) al += `<div class="alert">Com as barracas prontas há ${prontos} lugares para ${bPeople.length} pessoas: faltam ${bPeople.length - prontos}.${pend.length ? ` Consertando ${pend.length === 1 ? "a barraca com pendência" : `as ${pend.length} barracas com pendência`}, ficam ${todos} lugares.` : ""}</div>`;
+  else if (!sem.length) al += `<div class="alert ok">Todo mundo já tem barraca.</div>`;
+  $("bAlert").innerHTML = al;
+  $("bList").innerHTML = barr.map(x => {
+    const res = x.uso === "Reservada", pendente = x.situacao === "Pendência";
+    const seats = Array.from({ length: Math.max(x.cap, x.ocupantes.length) }, (_, i) => `<i class="${i < x.ocupantes.length ? "on" : ""}"></i>`).join("");
+    const lados = new Set(x.ocupantes.map(lado).filter(Boolean));
+    return `<li><button type="button" data-row="${x.row}"><div class="hd"><span class="ic">${TENT_IC}</span><span class="nm">${esc(tentName(x))}<small>${res ? esc(x.obs || "Reservada") : `${x.ocupantes.length} de ${x.cap} ${x.cap === 1 ? "lugar" : "lugares"}`}</small></span><span class="pill ${res ? "res" : pendente ? "no" : "ok"}">${res ? "Reservada" : pendente ? "Pendência" : "Completa"}</span></div>${res ? "" : `<div class="seats">${seats}</div><div class="occ">${x.ocupantes.length ? x.ocupantes.map(n => `<span>${esc(curto(n))}</span>`).join("") : '<span class="none">Ninguém ainda · toque para escolher</span>'}</div>`}${pendente && x.falta ? `<div class="miss">Falta: ${esc(x.falta)}</div>` : ""}${lados.size > 1 ? '<div class="mix">Atenção: unidades masculinas e femininas na mesma barraca.</div>' : ""}${x.ocupantes.length > x.cap && !res ? '<div class="mix">Acima da capacidade.</div>' : ""}</button></li>`;
+  }).join("") || '<li class="empty">Nenhuma barraca na aba App Barracas.</li>';
+  $("bNoT").hidden = !sem.length; $("bNo").parentElement.hidden = !sem.length;
+  const ord = sem.slice().sort((a,b) => (a.unidade || "").localeCompare(b.unidade || "", "pt-BR") || a.nome.localeCompare(b.nome, "pt-BR"));
+  $("bNo").innerHTML = ord.map(p => `<li><span>${esc(tc(p.nome))}</span><small>${esc(p.unidade || p.categoria)}</small></li>`).join("");
+}
+function drawOcc(){
+  $("bOcc").innerHTML = bOcc.length ? bOcc.map((n,i) => `<div><span>${esc(tc(n))}</span><small>${esc(pessoa(n).unidade)}</small><button type="button" data-i="${i}" aria-label="Tirar ${esc(tc(n))}">×</button></div>`).join("") : '<small class="muted">Ninguém nesta barraca.</small>';
+  const outros = bPeople.filter(p => !bOcc.includes(p.nome));
+  const livres = outros.filter(p => !ondeEsta(p.nome)), ocupados = outros.filter(p => ondeEsta(p.nome) && ondeEsta(p.nome).row !== bSel.row);
+  const opt = p => `<option value="${esc(p.nome)}">${esc(tc(p.nome))}${p.unidade ? " · " + esc(p.unidade) : ""}</option>`;
+  const optO = p => `<option value="${esc(p.nome)}">${esc(tc(p.nome))} (está na ${esc(tentName(ondeEsta(p.nome)))})</option>`;
+  $("bAdd").innerHTML = '<option value="">+ Adicionar pessoa…</option>' + (livres.length ? `<optgroup label="Sem barraca">${livres.map(opt).join("")}</optgroup>` : "") + (ocupados.length ? `<optgroup label="Trocar de barraca">${ocupados.map(optO).join("")}</optgroup>` : "");
+  const c = bSel.cap; $("bCap").textContent = `${bOcc.length} de ${c} ${c === 1 ? "lugar" : "lugares"}` + (bOcc.length > c ? " · acima da capacidade" : "");
+}
+function drawFalta(){ $("bFaltaF").hidden = (document.querySelector("input[name=bst]:checked") || {}).value !== "Pendência"; }
+function openBarr(x){
+  bSel = x; bOcc = x.ocupantes.slice();
+  $("bName").textContent = tentName(x); $("bSub").textContent = x.obs || (x.uso === "Reservada" ? "Reservada" : "Toque no × para tirar alguém.");
+  document.querySelectorAll("input[name=bst]").forEach(i => i.checked = i.value === x.situacao);
+  $("bFalta").value = x.falta || ""; drawFalta(); drawOcc();
+  $("bSheetBg").hidden = false; document.body.style.overflow = "hidden";
+}
+function closeBarr(){ $("bSheetBg").hidden = true; document.body.style.overflow = ""; }
+$("bList").addEventListener("click", e => { const b = e.target.closest("button[data-row]"); if (b) openBarr(barr.find(x => x.row == b.dataset.row)); });
+$("bOcc").addEventListener("click", e => { const b = e.target.closest("button[data-i]"); if (!b) return; bOcc.splice(+b.dataset.i, 1); drawOcc(); });
+$("bAdd").addEventListener("change", e => { const n = e.target.value; if (n && !bOcc.includes(n)) bOcc.push(n); drawOcc(); });
+document.querySelectorAll("input[name=bst]").forEach(i => i.addEventListener("change", drawFalta));
+$("bClose").addEventListener("click", closeBarr);
+$("bSheetBg").addEventListener("click", e => { if (e.target === $("bSheetBg")) closeBarr(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("bSheetBg").hidden) closeBarr(); if (e.key === "Escape" && !$("mSheetBg").hidden) closeEdit(); });
+$("bForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const st = (document.querySelector("input[name=bst]:checked") || {}).value || "Completa";
+  const nomeB = tentName(bSel), dados = { row: bSel.row, ocupantes: bOcc.slice(), situacao: st, falta: $("bFalta").value.trim() };
+  closeBarr(); toast(`Salvando ${nomeB}…`);
+  try {
+    const j = await api("barraca", dados, true); cacheGravar("barracas", j);
+    barr = j.barracas || barr; bPeople = j.pessoas || bPeople; renderBarr(); toast(`${nomeB} salva.`);
+  } catch (err) { toast(`Não salvou ${nomeB}: ${err.message}`, true); }
+});
+
+/* ---------- CRACHÁS ---------- */
+// cópia local (IndexedDB) para usar sem internet
+const idb = (() => {
+  let dbp;
+  const open = () => dbp || (dbp = new Promise((res, rej) => { const r = indexedDB.open("luminar", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+  const tx = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => { const t = db.transaction("kv", mode); const q = fn(t.objectStore("kv")); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }); };
+  return { get: k => tx("readonly", s => s.get(k)).catch(() => null), set: (k, v) => tx("readwrite", s => s.put(v, k)).catch(() => null) };
+})();
+const loadScript = src => new Promise((res, rej) => { if (document.querySelector(`script[src="${src}"]`)) return res(); const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("Não foi possível carregar " + src)); document.head.appendChild(s); });
+const iniciais = n => { const p = String(n || "").split(/\s+/).filter(w => w && !LOW.includes(w.toLowerCase())); return ((p[0] || "")[0] || "") + ((p.length > 1 ? p[p.length-1] : "")[0] || ""); };
+const brDate = iso => iso ? iso.slice(8,10) + "/" + iso.slice(5,7) + "/" + iso.slice(0,4) : "";
+let membros = [], kF = "all", credIdx = -1, credList = [], offline = {}, mSel = null, mFoto = null, mFotoDel = false, mQRimg = null;
+
+async function loadOffline(){ const o = await idb.get("cred"); offline = {}; if (o && o.membros) o.membros.forEach(m => offline[m.id || m.row] = m); return o; }
+async function saveOne(m){ const o = (await idb.get("cred")) || { membros: [], ts: null }; const i = o.membros.findIndex(x => x.row === m.row); if (i >= 0) o.membros[i] = m; else o.membros.push(m); await idb.set("cred", o); offline[m.id || m.row] = m; }
+function drawSaved(o){ $("kSaved").textContent = o && o.ts ? `${o.membros.length} crachás salvos no celular em ${new Date(o.ts).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}. Funciona sem internet.` : "Para abrir os crachás sem internet no Campori."; }
+async function loadCrachas(){
+  const o = await loadOffline(); drawSaved(o);
+  try { const j = await api("membros"); membros = j.membros || []; }
+  catch (err) { if (o && o.membros && o.membros.length) { membros = o.membros.map(m => Object.assign({}, m, { temFoto: !!m.foto, temQR: !!(m.qrTexto || m.qrImg) })); toast("Sem internet: mostrando os crachás salvos no celular."); } else throw err; }
+  renderCrachas();
+}
+const falta = m => !m.temFoto || !m.temQR || !m.nascimento;
+function renderCrachas(){
+  const n = membros.length;
+  $("kFoto").textContent = `${membros.filter(m => m.temFoto).length}/${n}`;
+  $("kQR").textContent = `${membros.filter(m => m.temQR).length}/${n}`;
+  $("kNasc").textContent = `${membros.filter(m => m.nascimento).length}/${n}`;
+  const q = $("kQ").value.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  credList = membros.filter(m => (kF === "all" || (kF === "falta" ? falta(m) : m.categoria === kF)) && (!q || (m.nome + " " + m.cracha + " " + m.id).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").includes(q)));
+  $("kList").innerHTML = credList.map((m, i) => { const off = offline[m.id || m.row];
+    return `<li><button type="button" data-i="${i}"><span class="av">${off && off.foto ? `<img src="${off.foto}" alt="">` : esc(iniciais(m.nome).toUpperCase())}</span><span><span class="pn">${esc(m.cracha || m.nome)}</span><span class="pc">${esc(m.cargo || m.categoria)}${m.unidade ? " · " + esc(m.unidade) : ""}</span></span><span class="flags">${!m.temFoto ? "<i>sem foto</i>" : ""}${!m.temQR ? "<i>sem QR</i>" : ""}${m.temFoto && m.temQR ? '<i class="ok">pronto</i>' : ""}</span></button></li>`; }).join("") || '<li class="empty">Ninguém com esse filtro.</li>';
+}
+document.querySelectorAll("[data-kf]").forEach(b => b.addEventListener("click", () => { kF = b.dataset.kf; document.querySelectorAll("[data-kf]").forEach(x => x.setAttribute("aria-pressed", x === b)); renderCrachas(); }));
+$("kQ").addEventListener("input", renderCrachas);
+$("kList").addEventListener("click", e => { const b = e.target.closest("button[data-i]"); if (b) openCred(+b.dataset.i); });
+$("kSave").addEventListener("click", async () => {
+  const b = $("kSave"); b.disabled = true; b.textContent = "Baixando crachás…";
+  try { const j = await api("credenciais"); const o = { ts: Date.now(), membros: j.membros || [] }; await idb.set("cred", o); await loadOffline(); drawSaved(o); renderCrachas(); toast(`${o.membros.length} crachás salvos no celular.`); }
+  catch (err) { toast(err.message, true); } finally { b.disabled = false; b.textContent = "Atualizar crachás salvos"; }
+});
+
+// credencial em tela cheia
+async function qrSvg(text){ await loadScript("vendor/qrcode.js"); qrcode.stringToBytes = qrcode.stringToBytesFuncs["UTF-8"]; const q = qrcode(0, "M"); q.addData(text, "Byte"); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); }
+async function drawCred(m, isOff){
+  $("credPh").innerHTML = m.foto ? `<img src="${m.foto}" alt="Foto de ${esc(m.nome)}">` : esc(iniciais(m.nome).toUpperCase());
+  $("credN").textContent = m.nome; $("credC").textContent = m.cargo || m.categoria || "Membro";
+  $("credD").textContent = brDate(m.nascimento) || "—"; $("credU").textContent = m.unidade || "—"; $("credI").textContent = m.id || "—";
+  const Q = $("credQ");
+  if (m.qrTexto) { Q.className = "cred-qr"; try { Q.innerHTML = await qrSvg(m.qrTexto); } catch (err) { Q.className = "cred-qr none"; Q.textContent = "Não foi possível desenhar o QR Code."; } }
+  else if (m.qrImg) { Q.className = "cred-qr"; Q.innerHTML = `<img src="${m.qrImg}" alt="QR Code">`; }
+  else if (m.temQR && !isOff) { Q.className = "cred-qr none"; Q.textContent = "Carregando QR Code…"; }
+  else { Q.className = "cred-qr none"; Q.textContent = "QR Code ainda não cadastrado. Toque em Editar dados para enviar."; }
+  Q.classList.toggle("tap", !!(m.qrTexto || m.qrImg)); credAtual = m;
+  $("credTip").hidden = !(m.qrTexto || m.qrImg);
+  $("credOff").hidden = !isOff;
+}
+async function openCred(i){
+  credIdx = i; const base = credList[i]; if (!base) return;
+  $("credCt").textContent = `${i + 1} de ${credList.length}`;
+  $("credPrev").disabled = i === 0; $("credNext").disabled = i === credList.length - 1;
+  const off = offline[base.id || base.row];
+  mSel = Object.assign({}, base, off || {});
+  $("credBg").hidden = false; document.body.style.overflow = "hidden"; $("credBg").scrollTop = 0;
+  await drawCred(Object.assign({}, base, off || {}, { temQR: base.temQR }), false);
+  try { const j = await api("membro", { row: base.row }); if (credIdx !== i) return; await drawCred(j.membro, false); if (off) saveOne(j.membro); mSel = j.membro; }
+  catch (err) { if (credIdx !== i) return; if (off) { await drawCred(off, true); mSel = off; } else if (err.code !== "pin") toast(err.message, true); }
+}
+let credAtual = null, wakeLock = null;
+async function openQRF(){
+  const m = credAtual; if (!m || !(m.qrTexto || m.qrImg)) return;
+  $("qrfQ").innerHTML = m.qrTexto ? await qrSvg(m.qrTexto) : `<img src="${m.qrImg}" alt="QR Code">`;
+  $("qrfN").textContent = m.nome; $("qrfC").textContent = [m.cargo || m.categoria, m.id].filter(Boolean).join(" · ");
+  $("qrf").hidden = false;
+  try { if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen"); } catch (e) {}
+}
+function closeQRF(){ $("qrf").hidden = true; try { wakeLock && wakeLock.release(); } catch (e) {} wakeLock = null; }
+$("credQ").addEventListener("click", openQRF);
+$("credQ").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openQRF(); } });
+$("qrf").addEventListener("click", closeQRF);
+function closeCred(){ $("credBg").hidden = true; credIdx = -1; document.body.style.overflow = ""; }
+$("credX").addEventListener("click", closeCred); $("credClose").addEventListener("click", closeCred);
+$("credPrev").addEventListener("click", () => credIdx > 0 && openCred(credIdx - 1));
+$("credNext").addEventListener("click", () => credIdx < credList.length - 1 && openCred(credIdx + 1));
+{ let sx = null; const c = $("cred");
+  c.addEventListener("touchstart", e => { sx = e.touches[0].clientX; }, { passive: true });
+  c.addEventListener("touchend", e => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 60) $(dx < 0 ? "credNext" : "credPrev").click(); }, { passive: true }); }
+document.addEventListener("keydown", e => { if (!$("qrf").hidden) { if (e.key === "Escape") closeQRF(); return; } if ($("credBg").hidden || !$("mSheetBg").hidden) return; if (e.key === "Escape") closeCred(); if (e.key === "ArrowRight") $("credNext").click(); if (e.key === "ArrowLeft") $("credPrev").click(); });
+
+// edição
+function fileImage(file){ return new Promise((res, rej) => { const u = URL.createObjectURL(file); const im = new Image(); im.onload = () => { URL.revokeObjectURL(u); res(im); }; im.onerror = () => { URL.revokeObjectURL(u); rej(new Error("Não consegui abrir essa imagem.")); }; im.src = u; }); }
+function canvasOf(im, w, h, sx, sy, sw, sh){ const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.drawImage(im, sx, sy, sw, sh, 0, 0, w, h); return c; }
+function drawMPh(src, nome){ $("mPh").innerHTML = src ? `<img src="${src}" alt="">` : esc(iniciais(nome).toUpperCase()); }
+function openEdit(m){
+  mSel = m; mFoto = null; mFotoDel = false; mQRimg = null;
+  $("mTitle").textContent = m ? (m.cracha || m.nome) : "Membro novo"; $("mSub").textContent = m ? `${m.id} · ${m.nome}` : "Será adicionado no fim da aba App Membros.";
+  $("mNomeF").hidden = !!m; $("mNome").value = "";
+  drawMPh(m && m.foto, m ? m.nome : "?"); $("mFotoDel").hidden = !(m && (m.foto || m.temFoto));
+  $("mQRt").value = (m && m.qrTexto) || ""; const st = $("mQRst"); st.className = "qrst"; st.textContent = m && (m.qrTexto || m.qrImg || m.temQR) ? "QR Code já cadastrado. Envie outro para trocar." : "Nenhum QR Code ainda.";
+  $("mCr").value = (m && m.cracha) || ""; $("mNasc").value = (m && m.nascimento) || ""; $("mCargo").value = (m && m.cargo) || "";
+  $("mCat").value = (m && m.categoria) || "Desbravador"; $("mUn").value = (m && m.unidade) || "";
+  $("mFoto").value = ""; $("mQRf").value = "";
+  $("mSheetBg").hidden = false; document.body.style.overflow = "hidden";
+}
+function closeEdit(){ $("mSheetBg").hidden = true; if ($("credBg").hidden) document.body.style.overflow = ""; }
+$("credEdit").addEventListener("click", () => mSel && openEdit(mSel));
+$("kAdd").addEventListener("click", () => openEdit(null));
+$("mClose").addEventListener("click", closeEdit);
+$("mSheetBg").addEventListener("click", e => { if (e.target === $("mSheetBg")) closeEdit(); });
+$("mFoto").addEventListener("change", async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const im = await fileImage(f); const s = Math.min(im.naturalWidth, im.naturalHeight); const c = canvasOf(im, 360, 360, (im.naturalWidth - s) / 2, (im.naturalHeight - s) / 2, s, s);
+    mFoto = c.toDataURL("image/jpeg", 0.82); mFotoDel = false; drawMPh(mFoto); $("mFotoDel").hidden = false; }
+  catch (err) { toast(err.message, true); }
+});
+$("mFotoDel").addEventListener("click", () => { mFoto = null; mFotoDel = true; drawMPh(null, mSel ? mSel.nome : "?"); $("mFotoDel").hidden = true; });
+$("mQRf").addEventListener("change", async e => {
+  const f = e.target.files[0]; if (!f) return; const st = $("mQRst"); st.className = "qrst"; st.textContent = "Lendo o QR Code…";
+  try {
+    const im = await fileImage(f); const k = Math.min(1, 1000 / Math.max(im.naturalWidth, im.naturalHeight));
+    const w = Math.round(im.naturalWidth * k), h = Math.round(im.naturalHeight * k);
+    const c = canvasOf(im, w, h, 0, 0, im.naturalWidth, im.naturalHeight);
+    mQRimg = c.toDataURL("image/jpeg", 0.9);
+    await loadScript("vendor/jsqr.js");
+    const r = jsQR(c.getContext("2d").getImageData(0, 0, w, h).data, w, h, { inversionAttempts: "attemptBoth" });
+    if (r && r.data) { $("mQRt").value = r.data; st.className = "qrst ok"; st.textContent = "QR Code lido com sucesso. Ele será redesenhado nítido no crachá."; }
+    else { st.className = "qrst no"; st.textContent = "Não consegui ler o código nessa imagem. Vou guardar a imagem assim mesmo; se puder, envie um print mais nítido."; }
+  } catch (err) { st.className = "qrst no"; st.textContent = err.message; }
+});
+$("mForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const novo = !mSel;
+  if (novo && !$("mNome").value.trim()) { toast("Digite o nome completo.", true); return; }
+  const data = { cracha: $("mCr").value.trim(), nascimento: $("mNasc").value, cargo: $("mCargo").value.trim(), categoria: $("mCat").value, unidade: $("mUn").value, qrTexto: $("mQRt").value.trim() };
+  if (novo) data.nome = $("mNome").value.trim(); else data.row = mSel.row;
+  if (mFoto) data.foto = mFoto; else if (mFotoDel) data.removerFoto = true;
+  if (mQRimg) data.qrImg = mQRimg;
+  if (!mQRimg && !data.qrTexto && mSel && (mSel.qrTexto || mSel.temQR) && !mSel.qrImg) delete data.qrTexto; // não apaga um QR salvo só como imagem
+  const b = $("mGo"); b.disabled = true; b.textContent = "Salvando…";
+  try {
+    const j = await api("salvarMembro", data, true); const m = j.membro;
+    if (novo) { m.foto = m.foto || ""; m.qrImg = m.qrImg || ""; }
+    else if ((m.foto == null && (!mSel || mSel.foto === undefined)) || (m.qrImg == null && (!mSel || mSel.qrImg === undefined))) Object.assign(m, (await api("membro", { row: m.row })).membro);
+    else { if (m.foto == null) m.foto = mSel.foto; if (m.qrImg == null) m.qrImg = mSel.qrImg; }
+    closeEdit(); toast(`${m.cracha || m.nome}: dados salvos.`);
+    if (offline[m.id || m.row] || (await idb.get("cred"))) await saveOne(m);
+    const i = membros.findIndex(x => x.row === m.row); const pub = Object.assign({}, m, { temFoto: !!m.foto, temQR: !!(m.qrTexto || m.qrImg) });
+    if (i >= 0) membros[i] = pub; else membros.push(pub);
+    renderCrachas();
+    if (!$("credBg").hidden && !novo) { mSel = m; await drawCred(m, false); }
+  } catch (err) { toast(err.message, true); }
+  finally { b.disabled = false; b.textContent = "Salvar"; }
+});
+
+/* ---------- LACTEA (IA) ---------- */
+// Pôr do sol em Osasco (algoritmo NOAA simplificado), em minutos do dia no horário de Brasília
+function porDoSolMin(ano, mes, dia){
+  const lat = -23.53, lon = -46.79, rad = Math.PI / 180;
+  const N = Math.floor((Date.UTC(ano, mes - 1, dia) - Date.UTC(ano, 0, 0)) / 864e5);
+  const lngH = lon / 15, t = N + ((18 - lngH) / 24), M = 0.9856 * t - 3.289;
+  const L = (M + 1.916 * Math.sin(M * rad) + 0.020 * Math.sin(2 * M * rad) + 282.634 + 360) % 360;
+  let RA = (Math.atan(0.91764 * Math.tan(L * rad)) / rad + 360) % 360;
+  RA = (RA + Math.floor(L / 90) * 90 - Math.floor(RA / 90) * 90) / 15;
+  const sinD = 0.39782 * Math.sin(L * rad), cosD = Math.cos(Math.asin(sinD));
+  const H = Math.acos((Math.cos(90.833 * rad) - sinD * Math.sin(lat * rad)) / (cosD * Math.cos(lat * rad))) / rad / 15;
+  const UT = ((H + RA - 0.06571 * t - 6.622 - lngH) % 24 + 24) % 24;
+  return Math.round(((UT - 3 + 24) % 24) * 60);
+}
+function ehSabado(){
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", weekday: "short", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(new Date()).map(x => [x.type, x.value]));
+  if (p.weekday !== "Fri" && p.weekday !== "Sat") return false;
+  const min = (+p.hour) * 60 + (+p.minute), sol = porDoSolMin(+p.year, +p.month, +p.day);
+  return p.weekday === "Fri" ? min >= sol : min < sol;
+}
+const LX_SUG = ["Quem ainda não pagou nada do Campori?", "Qual é o próximo compromisso?", "Como funciona a prova P4 e como treinar?", "O que cada classe precisa recitar na P1?", "Quais os requisitos da especialidade de Nós e Amarras?", "Quais barracas têm pendência e quem está sem barraca?", "Vai fazer calor em Barretos em janeiro?"];
+const LX_SUG_D = ["Qual é o próximo compromisso?", "Como está a minha unidade?", "Como funciona a prova P4 e como treinar?", "O que levar para o Campori?", "Quais os requisitos da especialidade de Nós e Amarras?", "Vai fazer calor em Barretos em janeiro?"];
+let lxMsgs = []; try { lxMsgs = JSON.parse(store.get("luminar_lactea") || "[]"); } catch (e) { lxMsgs = []; }
+let lxBusy = false;
+function lxMd(t){
+  const lines = esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<i>$2</i>").split("\n");
+  let h = "", ul = false;
+  lines.forEach(l => { const m = l.match(/^\s*(?:[-•*]|\d+[.)])\s+(.*)/);
+    if (m) { if (!ul) { h += "<ul>"; ul = true; } h += `<li>${m[1]}</li>`; }
+    else { if (ul) { h += "</ul>"; ul = false; } if (l.trim()) h += `<p>${l.replace(/^#+\s*/, "")}</p>`; } });
+  return h + (ul ? "</ul>" : "");
+}
+function lxSrc(f){ if (!f || !f.length) return ""; return `<div class="lx-src"><span>Pesquisado no Google:</span>${f.map(x => /^https?:\/\//.test(x.url) ? `<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.titulo)}</a>` : "").join("")}</div>`; }
+function lxDraw(pending){
+  const B = $("lxBody");
+  if (!lxMsgs.length && !pending) {
+    B.innerHTML = `<div class="lx-hello"><span class="lx-logo" style="margin:0 auto;width:64px;height:64px;border-radius:20px"><svg width="40" height="40" viewBox="0 0 32 32" fill="none"><ellipse cx="16" cy="16" rx="13" ry="5.5" transform="rotate(-25 16 16)" stroke="#F5C518" stroke-width="1.8"/><ellipse cx="16" cy="16" rx="8" ry="3" transform="rotate(-25 16 16)" stroke="#c9d2ea" stroke-width="1.4" opacity=".8"/><circle cx="16" cy="16" r="3" fill="#fff"/></svg></span><b>${ehSabado() ? "Feliz Sábado! Eu sou a Lactea." : "Oi! Eu sou a Lactea."}</b><p>Conheço o clube, as planilhas do Campori e o manual das provas, e posso pesquisar no Google (com o Desbrava7 para especialidades e classes). Pergunte o que precisar.</p><div class="lx-sug">${(ehDirecao() ? LX_SUG : LX_SUG_D).map(s => `<button type="button">${esc(s)}</button>`).join("")}</div></div>`;
+    return;
+  }
+  B.innerHTML = lxMsgs.map(m => `<div class="msg ${m.role === "user" ? "u" : "a"}${m.err ? " err" : ""}">${m.role === "user" ? esc(m.texto).replace(/\n/g, "<br>") : lxMd(m.texto) + lxSrc(m.fontes)}</div>`).join("") + (pending ? '<div class="msg a"><span class="dots" aria-label="Lactea está pensando"><i></i><i></i><i></i></span></div>' : "");
+  B.scrollTop = B.scrollHeight;
+}
+function lxSave(){ store.set("luminar_lactea", JSON.stringify(lxMsgs.slice(-30))); }
+async function lxSend(texto){
+  texto = String(texto || "").trim(); if (!texto || lxBusy) return;
+  lxBusy = true; $("lxGo").disabled = true; $("lxIn").value = ""; lxGrow();
+  lxMsgs.push({ role: "user", texto }); lxDraw(true);
+  try {
+    const hist = lxMsgs.filter(m => !m.err).slice(-12).map(m => ({ role: m.role, texto: m.texto }));
+    const j = await api("lactea", { mensagens: hist }, true);
+    lxMsgs.push({ role: "model", texto: j.resposta, fontes: j.fontes || [] });
+  } catch (err) { if (err.code !== "pin") lxMsgs.push({ role: "model", texto: err.message, err: true }); }
+  finally { lxBusy = false; $("lxGo").disabled = false; lxSave(); lxDraw(false); }
+}
+function lxGrow(){ const t = $("lxIn"); t.style.height = "auto"; t.style.height = Math.min(120, t.scrollHeight) + "px"; }
+function lxOpen(){ $("lx").hidden = false; document.body.style.overflow = "hidden"; lxDraw(false); setTimeout(() => $("lxIn").focus({ preventScroll: true }), 80); }
+function lxClose(){ $("lx").hidden = true; document.body.style.overflow = ""; }
+$("lxFab").addEventListener("click", lxOpen);
+$("lxX").addEventListener("click", lxClose);
+$("lxNew").addEventListener("click", () => { lxMsgs = []; lxSave(); lxDraw(false); });
+$("lxBody").addEventListener("click", e => { const b = e.target.closest(".lx-sug button"); if (b) lxSend(b.textContent); });
+$("lxForm").addEventListener("submit", e => { e.preventDefault(); lxSend($("lxIn").value); });
+$("lxIn").addEventListener("input", lxGrow);
+$("lxIn").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(hover:hover)").matches) { e.preventDefault(); lxSend($("lxIn").value); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("lx").hidden) lxClose(); });
+
+/* ---------- MAPA ---------- */
+const PARQUE = [-20.5094, -48.6007];
+const TIPO_COR = { "Cozinha": "#d9480f", "Acampamento": "#2b8a3e", "Arena": "#b08900", "Banheiro": "#1c7ed6", "Ponto de encontro": "#7048e8", "Enfermaria": "#e03131", "Provas": "#0c8599", "Outro": "#495057" };
+const TIPO_SIG = { "Cozinha": "CZ", "Acampamento": "AC", "Arena": "AR", "Banheiro": "WC", "Ponto de encontro": "PE", "Enfermaria": "+", "Provas": "PV", "Outro": "•" };
+let mapa = null, camadas = {}, grpPontos = null, grpPessoas = null, meMk = null, meCirc = null, linha = null;
+let pontos = [], pessoas = [], minhaPos = null, watchId = null, alvo = null, modoAdd = false, ptEdit = null, ptNovo = null;
+let pollMapa = null, ultimoEnvio = 0, posEnviada = null, membrosEu = [];
+const eu = () => SES ? { id: SES.id, nome: SES.nome } : null;
+const compartilhando = () => store.get("luminar_share") === "1";
+function distM(a, b){ const R = 6371000, r = Math.PI / 180, dLa = (b[0] - a[0]) * r, dLo = (b[1] - a[1]) * r; const x = Math.sin(dLa / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); }
+function rumo(a, b){ const r = Math.PI / 180, y = Math.sin((b[1] - a[1]) * r) * Math.cos(b[0] * r), x = Math.cos(a[0] * r) * Math.sin(b[0] * r) - Math.sin(a[0] * r) * Math.cos(b[0] * r) * Math.cos((b[1] - a[1]) * r); return (Math.atan2(y, x) / r + 360) % 360; }
+const DIRS = ["norte", "nordeste", "leste", "sudeste", "sul", "sudoeste", "oeste", "noroeste"];
+const fmtD = m => m < 1000 ? Math.round(m / 5) * 5 + " m" : (m / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " km";
+const ha = s => s < 60 ? "agora" : s < 3600 ? `há ${Math.floor(s / 60)} min` : "há mais de 1 h";
+function posTopo(){ const h = document.querySelector(".top"); if (h) document.documentElement.style.setProperty("--map-top", h.getBoundingClientRect().bottom + "px"); }
+async function garantirMapa(){
+  if (mapa) { setTimeout(() => mapa.invalidateSize(), 50); return; }
+  if (!document.querySelector('link[href="vendor/leaflet/leaflet.css"]')) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vendor/leaflet/leaflet.css"; document.head.appendChild(l); }
+  await loadScript("vendor/leaflet/leaflet.js");
+  try { await loadScript("vendor/leaflet-rotate/leaflet-rotate.js"); } catch (e) {}
+  posTopo();
+  mapa = L.map("map", { zoomControl: false, attributionControl: true, rotate: true, rotateControl: false, touchRotate: false, shiftKeyRotate: false, pitchDrag: false, pitchMaxDistance: 2 }).setView(PARQUE, 16);
+  mapa.on("dragstart", () => { if (navegando) { navSeguir = false; $("nvCentro").hidden = false; } });
+  camadas.sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 20, maxNativeZoom: 19, attribution: "Imagens © Esri" });
+  camadas.rua = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 20, maxNativeZoom: 19, attribution: "© OpenStreetMap" });
+  camadas.sat.addTo(mapa);
+  grpPontos = L.layerGroup().addTo(mapa); grpPessoas = L.layerGroup().addTo(mapa);
+  mapa.on("click", e => { if (!modoAdd) return; abrirPonto(null, [e.latlng.lat, e.latlng.lng]); setModoAdd(false); });
+  setTimeout(() => mapa.invalidateSize(), 100);
+}
+document.querySelectorAll("[data-camada]").forEach(b => b.addEventListener("click", () => {
+  if (!mapa) return; Object.values(camadas).forEach(c => mapa.removeLayer(c)); camadas[b.dataset.camada].addTo(mapa);
+  document.querySelectorAll("[data-camada]").forEach(x => x.setAttribute("aria-pressed", x === b));
+}));
+function iconePonto(t){ const c = TIPO_COR[t] || TIPO_COR.Outro; return L.divIcon({ className: "", html: `<div class="mk" style="background:${c}"><i>${esc(TIPO_SIG[t] || "•")}</i></div>`, iconSize: [34, 34], iconAnchor: [17, 34], popupAnchor: [0, -32] }); }
+function iconePessoa(p){ const old = Date.now() - p.t > 3 * 60 * 1000; return L.divIcon({ className: "", html: `<div class="mkp${old ? " old" : ""}">${esc(iniciais(p.nome).toUpperCase())}</div>`, iconSize: [36, 36], iconAnchor: [18, 18], popupAnchor: [0, -18] }); }
+function popupPonto(p){
+  const d = minhaPos ? ` · ${fmtD(distM(minhaPos, [p.lat, p.lng]))} de você` : "";
+  return `<div class="pp"><b>${esc(p.nome)}</b><small>${esc(p.tipo)}${d}${p.obs ? "<br>" + esc(p.obs) : ""}</small><div class="acts"><button type="button" class="go" data-ir-ponto="${p.row}">Ir até aqui</button>${ehDirecao() ? `<button type="button" data-edit-ponto="${p.row}">Editar</button>` : ""}</div></div>`;
+}
+function popupPessoa(p){
+  const d = minhaPos ? ` · ${fmtD(distM(minhaPos, [p.lat, p.lng]))} de você` : "";
+  return `<div class="pp"><b>${esc(tc(p.nome))}</b><small>Atualizado ${ha(Math.round((Date.now() - p.t) / 1000))}${d}</small><div class="acts"><button type="button" class="go" data-ir-pessoa="${esc(p.id)}">Ir até a pessoa</button></div></div>`;
+}
+function desenhar(){
+  if (!mapa) return;
+  grpPontos.clearLayers(); grpPessoas.clearLayers();
+  pontos.forEach(p => L.marker([p.lat, p.lng], { icon: iconePonto(p.tipo), title: p.nome, keyboard: true }).bindPopup(() => popupPonto(p)).addTo(grpPontos));
+  const meu = (eu() || {}).id;
+  const vivos = pessoas.filter(p => Date.now() - p.t < 10 * 60 * 1000 && p.id !== meu);
+  vivos.forEach(p => L.marker([p.lat, p.lng], { icon: iconePessoa(p), title: p.nome, keyboard: true, zIndexOffset: 500 }).bindPopup(() => popupPessoa(p)).addTo(grpPessoas));
+  $("mpCnt").hidden = !vivos.length; $("mpCnt").textContent = vivos.length;
+  atualizarNav();
+  if (!$("pplSheetBg").hidden) desenharPessoas();
+}
+document.addEventListener("click", e => {
+  const a = e.target.closest("[data-ir-ponto]"), b = e.target.closest("[data-edit-ponto]"), c = e.target.closest("[data-ir-pessoa]");
+  if (a) { seguir({ tipo: "ponto", id: +a.dataset.irPonto }); mapa && mapa.closePopup(); }
+  if (b) { const p = pontos.find(x => x.row === +b.dataset.editPonto); mapa && mapa.closePopup(); if (p) abrirPonto(p); }
+  if (c) { seguir({ tipo: "pessoa", id: c.dataset.irPessoa }); mapa && mapa.closePopup(); fecharPessoas(); }
+});
+async function loadMapa(){
+  await garantirMapa();
+  const j = await api("mapa");
+  pontos = j.pontos || []; pessoas = (j.pessoas || []).map(p => Object.assign({}, p, { t: p.t || Date.now() - (p.idade || 0) * 1000 }));
+  desenhar(); iniciarGPS();
+  if (alvoPendente && pontos.length) { const a = alvoPendente; alvoPendente = null; seguir(a); }
+  if (!modoCache) agendarPoll();
+}
+function agendarPoll(){
+  clearInterval(pollMapa);
+  pollMapa = setInterval(async () => {
+    if (view !== "mapa" || document.hidden) return;
+    try { const j = await api("mapa"); pontos = j.pontos || []; pessoas = j.pessoas || []; desenhar(); } catch (e) {}
+  }, 15000);
+}
+function iniciarGPS(){
+  if (watchId !== null || !navigator.geolocation) return;
+  watchId = navigator.geolocation.watchPosition(onPos, err => { if (err.code === 1) toast("Permita o acesso à localização para ver onde você está no mapa.", true); }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+}
+function pararGPS(){ if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; } }
+function onPos(pos){
+  const ant = minhaPos;
+  minhaPos = [pos.coords.latitude, pos.coords.longitude];
+  if (pos.coords.heading != null && !isNaN(pos.coords.heading) && (pos.coords.speed || 0) > 0.6) rumoGPS = pos.coords.heading;
+  else if (ant && distM(ant, minhaPos) > 4) rumoGPS = rumo(ant, minhaPos);
+  const acc = pos.coords.accuracy || 0;
+  if (mapa) {
+    if (!meMk) { meMk = L.marker(minhaPos, { icon: L.divIcon({ className: "", html: '<div class="me"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }), zIndexOffset: 1000, interactive: false }).addTo(mapa); meCirc = L.circle(minhaPos, { radius: acc, color: "#1c7ed6", weight: 1, fillOpacity: .1, interactive: false }).addTo(mapa); }
+    else { meMk.setLatLng(minhaPos); meCirc.setLatLng(minhaPos).setRadius(acc); }
+  }
+  atualizarNav();
+  enviarLoc(false, acc);
+}
+async function enviarLoc(forcar, acc){
+  const me = eu(); if (!compartilhando() || !me || !minhaPos) return;
+  const moveu = !posEnviada || distM(posEnviada, minhaPos) > 15;
+  if (!forcar && !moveu && Date.now() - ultimoEnvio < 45000) return;
+  if (!forcar && Date.now() - ultimoEnvio < 15000) return;
+  ultimoEnvio = Date.now(); posEnviada = minhaPos.slice();
+  try { const j = await api("loc", { id: me.id, nome: me.nome, lat: minhaPos[0], lng: minhaPos[1], acc: Math.round(acc || 0) }, true); pessoas = j.pessoas || pessoas; desenhar(); $("pplShareSt").textContent = "Ligado · enviado " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); } catch (e) {}
+}
+setInterval(() => { if (compartilhando() && !document.hidden && minhaPos) enviarLoc(false, 0); }, 20000);
+$("mpMe").addEventListener("click", () => { iniciarGPS(); if (minhaPos && mapa) mapa.setView(minhaPos, Math.max(mapa.getZoom(), 18)); else toast("Procurando a sua localização…"); });
+$("mpFit").addEventListener("click", () => { if (!mapa) return; const pts = pontos.map(p => [p.lat, p.lng]); if (pts.length > 1) mapa.fitBounds(pts, { padding: [40, 40] }); else mapa.setView(PARQUE, 16); });
+function setModoAdd(on){ modoAdd = on; $("mpAdd").setAttribute("aria-pressed", on); $("mpHint").hidden = !on; if (mapa) mapa.getContainer().style.cursor = on ? "crosshair" : ""; }
+$("mpAdd").addEventListener("click", () => setModoAdd(!modoAdd));
+
+// seguir até um ponto ou pessoa
+function alvoPos(){
+  if (!alvo) return null;
+  if (alvo.tipo === "ponto") { const p = pontos.find(x => x.row === alvo.id); return p ? { nome: p.nome, pos: [p.lat, p.lng] } : null; }
+  const p = pessoas.find(x => x.id === alvo.id); return p ? { nome: tc(p.nome), pos: [p.lat, p.lng], t: p.t } : null;
+}
+// rota a pé dentro do app (OpenStreetMap / FOSSGIS); sem rota, cai para a linha reta
+let rota = null, rotaBusca = 0, rotaLayers = [], rotaAjustada = false;
+const ROTA_URL = "https://routing.openstreetmap.de/routed-foot/route/v1/foot/";
+const MOD = { left: "vire à esquerda", right: "vire à direita", "slight left": "siga levemente à esquerda", "slight right": "siga levemente à direita", "sharp left": "vire bem à esquerda", "sharp right": "vire bem à direita", straight: "siga em frente", uturn: "faça o retorno" };
+function instrucao(st){
+  if (!st) return "";
+  if (st.tipo === "arrive") return "você chega ao destino";
+  if (st.tipo === "roundabout" || st.tipo === "rotary") return "entre na rotatória" + (st.nome ? " para a " + st.nome : "");
+  const m = MOD[st.mod] || "siga em frente";
+  return m + (st.nome ? (/frente/.test(m) ? " pela " : " na ") + st.nome : "");
+}
+function pertoIdx(c){ let k = 0, best = Infinity; for (let i = 0; i < c.length; i++) { const d = distM(minhaPos, c[i]); if (d < best) { best = d; k = i; } } return { k, d: best }; }
+async function buscarRota(t){
+  if (!minhaPos || !navigator.onLine || Date.now() - rotaBusca < 8000) return;
+  rotaBusca = Date.now();
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 9000);
+  try {
+    const u = `${ROTA_URL}${minhaPos[1]},${minhaPos[0]};${t.pos[1]},${t.pos[0]}?overview=full&geometries=geojson&steps=true`;
+    const j = await (await fetch(u, { signal: ctl.signal })).json();
+    const r = j.routes && j.routes[0]; if (!r || j.code !== "Ok") throw new Error("sem rota");
+    const c = r.geometry.coordinates.map(x => [x[1], x[0]]);
+    const ix = p => { let k = 0, best = Infinity; c.forEach((q, i) => { const d = distM(p, q); if (d < best) { best = d; k = i; } }); return k; };
+    const steps = r.legs[0].steps.filter(x => x.maneuver.type !== "depart").map(x => ({ tipo: x.maneuver.type, mod: x.maneuver.modifier, nome: x.name, idx: ix([x.maneuver.location[1], x.maneuver.location[0]]) }));
+    rota = { c, steps, dest: t.pos.slice(), alvo: alvo && (alvo.tipo + alvo.id) };
+    if (mapa && !rotaAjustada) { rotaAjustada = true; mapa.fitBounds(c.concat([minhaPos, t.pos]), { padding: [60, 60], maxZoom: 18 }); }
+    atualizarNav();
+  } catch (e) { /* sem internet ou sem caminho: fica a linha reta */ }
+  finally { clearTimeout(to); }
+}
+function limparRota(){ rotaLayers.forEach(l => mapa && mapa.removeLayer(l)); rotaLayers = []; if (linha && mapa) { mapa.removeLayer(linha); linha = null; } }
+function seguir(a){
+  alvo = a; rota = null; rotaAjustada = false; rotaBusca = 0; iniciarGPS(); atualizarNav();
+  const t = alvoPos(); if (t && mapa) { const pts = minhaPos ? [minhaPos, t.pos] : [t.pos]; if (pts.length > 1) mapa.fitBounds(pts, { padding: [70, 70], maxZoom: 18 }); else mapa.setView(t.pos, 18); }
+}
+function atualizarNav(){
+  const t = alvoPos();
+  limparRota();
+  if (!alvo) { $("mpNav").hidden = true; rota = null; return; }
+  if (!t) { $("mpNav").hidden = false; $("mpNavN").textContent = alvo.tipo === "pessoa" ? "A pessoa parou de compartilhar" : "Ponto removido"; $("mpNavD").textContent = "Toque em × para fechar"; $("mpNavR").textContent = ""; return; }
+  $("mpNav").hidden = false; $("mpNavN").textContent = t.nome;
+  if (!minhaPos) { $("mpNavD").textContent = "Procurando a sua localização…"; $("mpNavR").textContent = ""; return; }
+  const reta = distM(minhaPos, t.pos);
+  if (reta < 15) { $("mpNavD").textContent = "Você chegou!"; $("mpNavR").textContent = ""; $("mpArw").style.transform = "rotate(0deg)"; navInfo = { chegou: true, nome: t.nome }; if (navegando) navDesenhar(); return; }
+  const visto = t.t ? ` · posição ${ha(Math.round((Date.now() - t.t) / 1000))}` : "";
+  // rota velha? (o destino andou, eu saí do caminho ou mudou o alvo)
+  if (rota && (rota.alvo !== alvo.tipo + alvo.id || distM(rota.dest, t.pos) > 25 || pertoIdx(rota.c).d > 35)) { if (Date.now() - rotaBusca > 8000) rota = null; }
+  if (!rota) buscarRota(t);
+  if (rota && mapa) {
+    const { k } = pertoIdx(rota.c), c = rota.c;
+    let falta = distM(minhaPos, c[k]); for (let i = k; i < c.length - 1; i++) falta += distM(c[i], c[i + 1]);
+    falta += distM(c[c.length - 1], t.pos);
+    const prox = rota.steps.find(x => x.idx > k) || rota.steps[rota.steps.length - 1];
+    let ate = distM(minhaPos, c[k]); for (let i = k; i < Math.min(prox ? prox.idx : k, c.length - 1); i++) ate += distM(c[i], c[i + 1]);
+    const r = rumo(minhaPos, c[Math.min(k + 1, c.length - 1)] || t.pos);
+    $("mpArw").style.transform = `rotate(${r}deg)`;
+    $("mpNavD").textContent = prox ? (ate < 20 ? instrucao(prox).replace(/^./, x => x.toUpperCase()) : `Em ${fmtD(ate)}, ${instrucao(prox)}`) : "Siga a linha amarela";
+    $("mpNavR").textContent = `${fmtD(falta)} · ${Math.max(1, Math.round(falta / 75))} min a pé${visto}`;
+    navInfo = { prox, ate, falta, k, nome: t.nome };
+    if (navegando) {
+      rotaLayers.push(L.polyline([minhaPos].concat(c.slice(k)), { color: "#1a73e8", weight: 9, dashArray: "0.1 15", lineCap: "round", interactive: false }).addTo(mapa));
+    } else {
+      rotaLayers.push(L.polyline([minhaPos].concat(c.slice(k)), { color: "#0B1638", weight: 9, opacity: .55, interactive: false }).addTo(mapa));
+      rotaLayers.push(L.polyline([minhaPos].concat(c.slice(k)), { color: "#F5C518", weight: 5, interactive: false }).addTo(mapa));
+    }
+    if (distM(c[c.length - 1], t.pos) > 8) rotaLayers.push(L.polyline([c[c.length - 1], t.pos], { color: navegando ? "#1a73e8" : "#F5C518", weight: 4, dashArray: "6 8", interactive: false }).addTo(mapa));
+    if (navegando) navDesenhar();
+    return;
+  }
+  const r = rumo(minhaPos, t.pos);
+  $("mpArw").style.transform = `rotate(${r}deg)`;
+  $("mpNavD").textContent = `${fmtD(reta)} para o ${DIRS[Math.round(r / 45) % 8]}`;
+  $("mpNavR").textContent = (navigator.onLine ? "Calculando o caminho…" : "Sem internet: seguindo em linha reta") + visto;
+  if (mapa) linha = L.polyline([minhaPos, t.pos], { color: navegando ? "#1a73e8" : "#F5C518", weight: 4, dashArray: "8 8", interactive: false }).addTo(mapa);
+  navInfo = { reta, rumo: r, nome: t.nome };
+  if (navegando) navDesenhar();
+}
+$("mpNavV").addEventListener("click", () => entrarNav());
+// ---------- modo navegação (parecido com o Google Maps) ----------
+let navegando = false, navSeguir = true, rumoGPS = null, rumoBussola = null, navLock = null, navUltimaFala = "", navCam = 0, meNavMk = null;
+let vozLigada = store.get("luminar_voz") !== "0";
+const ICONES_NAV = {
+  frente: '<path d="M24 42V8M12 20L24 8l12 12"/>',
+  esq: '<path d="M30 42V22a6 6 0 0 0-6-6H10M18 8l-8 8 8 8"/>',
+  dir: '<path d="M18 42V22a6 6 0 0 1 6-6h14M30 8l8 8-8 8"/>',
+  leveEsq: '<path d="M30 42V26L14 10M14 22V10h12"/>',
+  leveDir: '<path d="M18 42V26L34 10M34 22V10H22"/>',
+  retorno: '<path d="M14 42V18a8 8 0 0 1 16 0v10M22 22l8 8 8-8"/>',
+  chegada: '<path d="M24 44s14-13 14-24a14 14 0 0 0-28 0c0 11 14 24 14 24z"/><circle cx="24" cy="20" r="5"/>'
+};
+function iconeManobra(st){ if (!st) return "frente"; if (st.tipo === "arrive") return "chegada"; const m = st.mod || ""; if (m === "uturn") return "retorno"; if (m === "slight left") return "leveEsq"; if (m === "slight right") return "leveDir"; if (/left/.test(m)) return "esq"; if (/right/.test(m)) return "dir"; return "frente"; }
+const svgNav = k => `<svg viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">${ICONES_NAV[k]}</svg>`;
+const abrev = n => String(n || "").replace(/^Rua /, "R. ").replace(/^Avenida /, "Av. ").replace(/^Travessa /, "Tv. ").replace(/^Rodovia /, "Rod. ");
+function acaoCurta(st){ if (!st) return "Siga em frente"; if (st.tipo === "arrive") return "Chegada"; if (st.tipo === "roundabout" || st.tipo === "rotary") return "Entre na rotatória"; return (MOD[st.mod] || "siga em frente").replace(/^./, x => x.toUpperCase()); }
+function rumoAtual(){
+  if (rumoBussola != null) return rumoBussola;
+  if (rumoGPS != null) return rumoGPS;
+  if (rota && minhaPos) { const { k } = pertoIdx(rota.c); const nx = rota.c[Math.min(k + 1, rota.c.length - 1)]; if (nx && distM(minhaPos, nx) > 1) return rumo(minhaPos, nx); }
+  const t = alvoPos(); return t && minhaPos ? rumo(minhaPos, t.pos) : 0;
+}
+function falar(txt){ if (!vozLigada || !("speechSynthesis" in window) || txt === navUltimaFala) return; navUltimaFala = txt; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(txt); u.lang = "pt-BR"; u.rate = 1.02; speechSynthesis.speak(u); } catch (e) {} }
+function navDesenhar(){
+  const i = navInfo || {};
+  let ic = "frente", sm = "", big = "", fala = "";
+  if (i.chegou) { ic = "chegada"; sm = "Você chegou"; big = i.nome || "Destino"; fala = `Você chegou: ${i.nome || "destino"}.`; }
+  else if (i.prox) {
+    ic = iconeManobra(i.prox);
+    const nome = abrev(i.prox.nome);
+    if (i.prox.tipo === "arrive") { sm = `Em ${fmtD(i.ate)}`; big = i.nome || "Chegada"; }
+    else if (i.ate > 150 && nome) { ic = "frente"; sm = "em direção a"; big = nome; }
+    else { sm = `Em ${fmtD(i.ate)}${nome ? " · " + acaoCurta(i.prox).toLowerCase() : ""}`; big = nome || acaoCurta(i.prox); }
+    if (i.ate < 45) fala = i.prox.tipo === "arrive" ? `Você está chegando: ${i.nome}.` : `${acaoCurta(i.prox)}${i.prox.nome ? (/rotat/.test(acaoCurta(i.prox)) ? " para a " : " na ") + i.prox.nome : ""}.`;
+  } else if (i.reta != null) { sm = `${fmtD(i.reta)} em linha reta`; big = i.nome || "Destino"; }
+  $("nvIc").innerHTML = svgNav(ic); $("nvSm").textContent = sm || "–"; $("nvBig").textContent = big || "Calculando o caminho…";
+  const resta = i.chegou ? 0 : (i.falta != null ? i.falta : i.reta);
+  if (resta != null) {
+    const min = Math.max(1, Math.round(resta / 75)), chega = new Date(Date.now() + min * 60000);
+    $("nvMin").textContent = i.chegou ? "Chegou" : `${min} min`;
+    $("nvKm").textContent = i.chegou ? (i.nome || "") : `${fmtD(resta)} · ${chega.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`;
+  }
+  if (fala) falar(fala);
+  navCamera();
+}
+function navCamera(force){
+  if (!navegando || !mapa || !minhaPos) return;
+  const h = rumoAtual();
+  if (!meNavMk) meNavMk = L.marker(minhaPos, { icon: L.divIcon({ className: "", html: '<div class="me-nav"><svg viewBox="0 0 24 24"><path d="M12 2l7 19-7-4-7 4z" fill="#1a73e8" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg></div>', iconSize: [46, 46], iconAnchor: [23, 23] }), zIndexOffset: 2000, interactive: false }).addTo(mapa);
+  else meNavMk.setLatLng(minhaPos);
+  if (meMk) meMk.setOpacity(0);
+  if (navSeguir) {
+    const agora = Date.now();
+    if (force || agora - navCam > 400) {
+      navCam = agora;
+      if (mapa.setBearing && Math.abs(((mapa.getBearing() + h) % 360 + 540) % 360 - 180) > 3) mapa.setBearing(-h);
+      // a pessoa fica na parte de baixo da tela, olhando para a frente
+      const z = 18, mpp = 156543.03 * Math.cos(minhaPos[0] * Math.PI / 180) / Math.pow(2, z), d = mpp * mapa.getSize().y * 0.22;
+      const r = Math.PI / 180, la = minhaPos[0] * r, lo = minhaPos[1] * r, br = h * r, ang = d / 6371000;
+      const la2 = Math.asin(Math.sin(la) * Math.cos(ang) + Math.cos(la) * Math.sin(ang) * Math.cos(br));
+      const lo2 = lo + Math.atan2(Math.sin(br) * Math.sin(ang) * Math.cos(la), Math.cos(ang) - Math.sin(la) * Math.sin(la2));
+      mapa.setView([la2 / r, lo2 / r], z, { animate: !force });
+    }
+  }
+  const a = mapa.latLngToContainerPoint(minhaPos);
+  const dest = [minhaPos[0] + Math.cos(h * Math.PI / 180) * 0.0001, minhaPos[1] + Math.sin(h * Math.PI / 180) * 0.0001 / Math.cos(minhaPos[0] * Math.PI / 180)];
+  const b = mapa.latLngToContainerPoint(dest), deg = Math.atan2(b.x - a.x, a.y - b.y) * 180 / Math.PI;
+  const el = meNavMk.getElement && meNavMk.getElement(), sv = el && el.querySelector("svg"); if (sv) sv.style.transform = `rotate(${deg}deg)`;
+}
+function bussola(e){
+  let h = null;
+  if (e.webkitCompassHeading != null) h = e.webkitCompassHeading;
+  else if (e.absolute && e.alpha != null) h = 360 - e.alpha;
+  if (h == null || isNaN(h)) return;
+  rumoBussola = rumoBussola == null ? h : (rumoBussola + ((((h - rumoBussola) % 360) + 540) % 360 - 180) * 0.3 + 360) % 360;
+  navCamera();
+}
+async function pedirTela(){ try { navLock = await navigator.wakeLock.request("screen"); navLock.addEventListener("release", () => { navLock = null; }); } catch (e) {} }
+async function entrarNav(){
+  if (!alvo) return;
+  if (!minhaPos) { toast("Procurando a sua localização…"); iniciarGPS(); }
+  navegando = true; navSeguir = true; navUltimaFala = ""; rumoBussola = null;
+  document.body.classList.add("navegando"); $("nv").hidden = false; $("nvCentro").hidden = true; somUI();
+  if (vozLigada && "speechSynthesis" in window) { try { speechSynthesis.speak(new SpeechSynthesisUtterance("")); } catch (e) {} } // libera a voz no iPhone
+  try {
+    if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === "function") { if (await DeviceOrientationEvent.requestPermission() === "granted") window.addEventListener("deviceorientation", bussola); }
+    else { window.addEventListener("deviceorientationabsolute", bussola); window.addEventListener("deviceorientation", bussola); }
+  } catch (e) {}
+  pedirTela();
+  if (mapa) { mapa.invalidateSize(); if (mapa.setPitch) mapa.setPitch(40); }
+  atualizarNav(); navCamera(true);
+}
+function sairNav(parar){
+  if (!navegando) return;
+  navegando = false; document.body.classList.remove("navegando"); $("nv").hidden = true;
+  window.removeEventListener("deviceorientation", bussola); window.removeEventListener("deviceorientationabsolute", bussola);
+  try { navLock && navLock.release(); } catch (e) {} navLock = null;
+  try { speechSynthesis.cancel(); } catch (e) {}
+  if (meNavMk && mapa) { mapa.removeLayer(meNavMk); meNavMk = null; }
+  if (meMk) meMk.setOpacity(1);
+  if (mapa) { if (mapa.setBearing) { mapa.setBearing(0); mapa.setPitch(0); } setTimeout(() => mapa.invalidateSize(), 50); }
+  if (parar) { alvo = null; rota = null; }
+  atualizarNav();
+}
+function somUI(){
+  const b = $("nvSom"); b.setAttribute("aria-pressed", vozLigada); b.setAttribute("aria-label", vozLigada ? "Desligar a voz" : "Ligar a voz");
+  b.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/>${vozLigada ? '<path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>' : '<path d="M22 9l-6 6M16 9l6 6"/>'}</svg>`;
+}
+$("nvSom").addEventListener("click", () => { vozLigada = !vozLigada; store.set("luminar_voz", vozLigada ? "1" : "0"); if (!vozLigada) { try { speechSynthesis.cancel(); } catch (e) {} } somUI(); });
+$("nvSair").addEventListener("click", () => sairNav(true));
+$("nvCentro").addEventListener("click", () => { navSeguir = true; $("nvCentro").hidden = true; if (mapa && mapa.setPitch) mapa.setPitch(40); navCamera(true); });
+$("nvVisao").addEventListener("click", () => {
+  const t = alvoPos(); if (!mapa || !t) return;
+  navSeguir = false; $("nvCentro").hidden = false;
+  if (mapa.setBearing) { mapa.setBearing(0); mapa.setPitch(0); }
+  const pts = (rota ? rota.c : []).concat(minhaPos ? [minhaPos] : [], [t.pos]);
+  if (pts.length > 1) mapa.fitBounds(pts, { paddingTopLeft: [40, 150], paddingBottomRight: [90, 150], maxZoom: 18 }); else mapa.setView(t.pos, 18);
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden && navegando && !navLock) pedirTela(); });
+$("mpNavX").addEventListener("click", () => { alvo = null; rota = null; atualizarNav(); });
+let navInfo = null;
+
+// cadastro de pontos
+function abrirPonto(p, pos){
+  ptEdit = p; ptNovo = p ? [p.lat, p.lng] : pos;
+  $("ptTitle").textContent = p ? "Editar ponto" : "Novo ponto";
+  $("ptSub").textContent = p ? `Marcado por ${p.por || "—"}` : "Na posição em que você tocou";
+  const tipoSel = p ? p.tipo : "Ponto de encontro";
+  $("ptTipos").innerHTML = Object.keys(TIPO_COR).map(t => `<label><input type="radio" name="ptTipo" value="${esc(t)}"${t === tipoSel ? " checked" : ""}><i style="background:${TIPO_COR[t]}"></i>${esc(t)}</label>`).join("");
+  $("ptNome").value = p ? p.nome : ""; $("ptObs").value = p ? p.obs : ""; $("ptDel").hidden = !p;
+  $("ptSheetBg").hidden = false; document.body.style.overflow = "hidden";
+}
+function fecharPonto(){ $("ptSheetBg").hidden = true; document.body.style.overflow = ""; }
+$("ptClose").addEventListener("click", fecharPonto);
+$("ptSheetBg").addEventListener("click", e => { if (e.target === $("ptSheetBg")) fecharPonto(); });
+$("ptForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const nome = $("ptNome").value.trim(); if (!nome) { toast("Dê um nome ao ponto.", true); return; }
+  const me = eu(), tipo = (document.querySelector("input[name=ptTipo]:checked") || {}).value || "Outro";
+  const dados = { row: ptEdit ? ptEdit.row : "", tipo, nome, obs: $("ptObs").value.trim(), lat: ptNovo[0], lng: ptNovo[1], por: me ? me.nome : "" };
+  const antes = pontos.slice();
+  pontos = ptEdit ? pontos.map(x => x.row === ptEdit.row ? Object.assign({}, x, dados, { row: x.row }) : x) : pontos.concat([Object.assign({}, dados, { row: -Date.now() })]);
+  desenhar(); fecharPonto(); toast(`Salvando ${nome}…`);
+  try { const j = await api("ponto", dados, true); pontos = j.pontos || pontos; cacheGravar("mapa", { ok: true, pontos, pessoas, tipos: [] }); desenhar(); toast(`${nome} salvo no mapa.`); }
+  catch (err) { pontos = antes; desenhar(); toast(`Não salvou o ponto: ${err.message}`, true); }
+});
+let delArm = false;
+$("ptDel").addEventListener("click", async () => {
+  if (!delArm) { delArm = true; $("ptDel").textContent = "Toque de novo para excluir"; setTimeout(() => { delArm = false; $("ptDel").textContent = "Excluir ponto"; }, 4000); return; }
+  delArm = false;
+  const row = ptEdit.row, antes = pontos.slice();
+  pontos = pontos.filter(x => x.row !== row); if (alvo && alvo.tipo === "ponto" && alvo.id === row) { alvo = null; atualizarNav(); }
+  desenhar(); fecharPonto(); toast("Excluindo o ponto…");
+  try { const j = await api("ponto", { row, excluir: true }, true); pontos = j.pontos || pontos; desenhar(); toast("Ponto excluído."); }
+  catch (err) { pontos = antes; desenhar(); toast(`Não excluiu: ${err.message}`, true); }
+});
+
+// achar alguém
+async function abrirPessoas(){
+  $("pplSheetBg").hidden = false; document.body.style.overflow = "hidden";
+  $("pplShare").checked = compartilhando();
+  $("pplShareSt").textContent = compartilhando() ? "Ligado. Só aparece enquanto o app está aberto." : "Desligado. Só aparece enquanto o app está aberto.";
+  desenharPessoas();
+  const me = eu(); $("pplEuTx").textContent = me ? `Você aparece no mapa como ${me.nome}.` : "";
+}
+function fecharPessoas(){ $("pplSheetBg").hidden = true; document.body.style.overflow = ""; }
+function desenharPessoas(){
+  const meu = (eu() || {}).id;
+  const vivos = pessoas.filter(p => Date.now() - p.t < 10 * 60 * 1000 && p.id !== meu)
+    .map(p => Object.assign({ d: minhaPos ? distM(minhaPos, [p.lat, p.lng]) : null }, p)).sort((a, b) => (a.d ?? 1e9) - (b.d ?? 1e9));
+  $("pplList").innerHTML = vivos.map(p => `<li><span class="mkp">${esc(iniciais(p.nome).toUpperCase())}</span><span class="nm"><b>${esc(tc(p.nome))}</b><small>${p.d != null ? fmtD(p.d) + " · " : ""}${ha(Math.round((Date.now() - p.t) / 1000))}</small></span><button type="button" data-ir-pessoa="${esc(p.id)}">Ir até</button></li>`).join("")
+    || '<li><span class="nm"><small>Ninguém está compartilhando a localização agora. Peça para a pessoa abrir o app, tocar neste botão e ligar o compartilhamento.</small></span></li>';
+}
+$("mpPeople").addEventListener("click", abrirPessoas);
+$("pplClose").addEventListener("click", fecharPessoas);
+$("pplSheetBg").addEventListener("click", e => { if (e.target === $("pplSheetBg")) fecharPessoas(); });
+$("pplShare").addEventListener("change", async e => {
+  const me = eu();
+  if (e.target.checked && !me) { e.target.checked = false; toast("Entre com o seu PIN primeiro.", true); return; }
+  if (e.target.checked) { store.set("luminar_share", "1"); iniciarGPS(); $("pplShareSt").textContent = "Ligado. Enviando a sua posição…"; enviarLoc(true, 0); }
+  else { store.del("luminar_share"); $("pplShareSt").textContent = "Desligado."; try { const j = await api("loc", { id: me.id, parar: true }, true); pessoas = j.pessoas || pessoas; desenhar(); } catch (err) {} }
+});
+document.addEventListener("keydown", e => { if (e.key !== "Escape") return; if (!$("ptSheetBg").hidden) fecharPonto(); else if (!$("pplSheetBg").hidden) fecharPessoas(); else if (modoAdd) setModoAdd(false); });
+window.addEventListener("resize", () => { posTopo(); mapa && mapa.invalidateSize(); });
+
+/* ---------- PROVAS ---------- */
+async function loadProvas(){
+  const j = await api("provas"), it = j.itens || [], cr = j.cronograma || [];
+  const pv = it.filter(x => /^prova/i.test(x.tipo)), pt = it.filter(x => /^porta/i.test(x.tipo)), co = it.filter(x => /^coord/i.test(x.tipo)), nt = it.filter(x => /^nota/i.test(x.tipo));
+  $("prList").innerHTML = pv.map(x => `<li class="pv"><span class="code">${esc(x.codigo || "•")}</span><div><b>${esc(x.nome)}</b>${x.descricao ? `<small>${esc(x.descricao)}</small>` : ""}<div class="who">${x.responsaveis.map(r => `<span>${esc(r)}</span>`).join("")}</div></div></li>`).join("") || '<li class="muted">Nenhuma prova na aba App Provas.</li>';
+  $("prDoorsCard").hidden = !pt.length;
+  $("prDoors").innerHTML = pt.map(x => `<li><span>${esc(x.nome)}</span><b>${esc(x.responsaveis.join(", "))}</b></li>`).join("");
+  $("prCoordCard").hidden = !co.length && !nt.length;
+  $("prCoord").innerHTML = co.map(x => `<div><span>${esc(x.nome)}</span><b>${esc(x.responsaveis.join(", "))}</b></div>`).join("");
+  $("prNotes").innerHTML = nt.map(x => `<p class="note">${esc(x.nome)}</p>`).join("");
+  const hoje = today(), ens = cr.filter(x => x.tipo === "Ensaio");
+  $("ens").innerHTML = ens.map(x => { const d = toDate(x.data); return `<span class="${x.data && x.data < hoje ? "past" : ""}">${d ? WD[d.getDay()] + " " + dm(x.data) : "a confirmar"}</span>`; }).join("") || '<span>Nenhum ensaio marcado</span>';
+  const sa = cr.find(x => x.tipo === "Saída"), ca = cr.find(x => /caminh/i.test(x.evento));
+  $("prSaida").textContent = sa ? `Saída para o Campori: ${WDL[toDate(sa.data).getDay()]}, ${dm(sa.data)}${sa.hora ? ", às " + sa.hora.replace(":", "h") : ""}${ca && ca.hora ? ` (carregar o caminhão às ${ca.hora.replace(":", "h")})` : ""}.` : "";
+}
+
+
+/* ---------- PERFIS E ATALHOS ---------- */
+const ICON = {
+  avisos: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  unidade: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14.6c1.9.7 3.1 2.5 3.5 5.4"/>',
+  evento: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  cozinha: '<path d="M4 11h16v3a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6v-3z"/><path d="M2 11h20"/><path d="M9 7.5c0-1 1-1.5 1-2.5M14 7.5c0-1 1-1.5 1-2.5"/>',
+  checklist: '<path d="M10 6h10M10 12h10M10 18h10"/><path d="M3.5 6l1.5 1.5 2.5-3M3.5 12l1.5 1.5 2.5-3M3.5 18l1.5 1.5 2.5-3"/>',
+  acessos: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/>',
+  provas: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>'
+};
+const ATALHO_NOME = { avisos: "Avisos", unidade: "Unidades", evento: "Evento", cozinha: "Cozinha", checklist: "O que levar", acessos: "Acessos", provas: "Provas" };
+const ATALHOS = { "Direção": ["avisos", "unidade", "evento", "cozinha", "checklist", "acessos"], "Diretoria": ["avisos", "cozinha", "checklist"], "Apoio": ["avisos", "checklist", "provas"] };
+function aplicarPerfil(){
+  const p = perfil() || "Diretoria", nav = NAV[p] || NAV.Diretoria;
+  document.querySelectorAll(".nav button").forEach(b => { b.hidden = !nav.includes(b.dataset.v); });
+  document.querySelector(".nav").style.gridTemplateColumns = `repeat(${nav.length},minmax(0,1fr))`;
+  $("iDir").hidden = !ehDirecao(); $("iEq").hidden = ehDirecao();
+  $("iEqUn").hidden = p === "Apoio";
+  $("mpAdd").hidden = !ehDirecao();
+  $("avForm").hidden = !ehDirecao();
+  $("iAtalhos").innerHTML = (ATALHOS[p] || []).map(k => `<button type="button" class="atalho" data-go="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>${ATALHO_NOME[k]}</button>`).join("");
+  TITLES.unidade = ehDirecao() ? "Unidades" : "Minha unidade";
+  if (SES) $("contaBtn").setAttribute("aria-label", `Minha conta: ${SES.nome}`);
+}
+$("iAtalhos").addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
+const primeiro = n => String(n || "").trim().split(/\s+/)[0] || "";
+
+/* ---------- AVISO NA TELA INICIAL ---------- */
+function quando(iso){ if (!iso) return ""; const d = iso.slice(0, 10), h = iso.slice(11, 16); return `${dm(d)}${h ? " às " + h.replace(":", "h") : ""} · ${relDay(d)}`; }
+function drawAviso(a){
+  const c = $("iAviso"); c.hidden = !a;
+  if (a) c.innerHTML = `<small>Aviso da direção · ${esc(quando(a.data))}</small><b>${esc(a.titulo)}</b><p>${esc(a.mensagem)}</p><em>Ver todos os avisos ›</em>`;
+}
+$("iAviso").addEventListener("click", () => go("avisos"));
+async function drawDica(){
+  const d = $("iDica"); if (store.get("luminar_dica_push")) { d.hidden = true; return; }
+  const st = await pushEstado();
+  if (st === "off") { d.hidden = false; $("iDicaT").innerHTML = "<b>Receba os avisos da direção</b>Ative as notificações neste celular."; $("iDicaGo").hidden = false; }
+  else if (st === "sem" && ehIOS && !instalado) { d.hidden = false; $("iDicaT").innerHTML = "<b>Instale o app no iPhone</b>Compartilhar › Adicionar à Tela de Início, para receber notificações e usar o Face ID."; $("iDicaGo").hidden = true; }
+  else d.hidden = true;
+}
+$("iDicaGo").addEventListener("click", async () => { try { await ativarPush(); toast("Notificações ativadas."); } catch (err) { toast(err.message, true); } drawDica(); });
+$("iDicaX").addEventListener("click", () => { store.set("luminar_dica_push", "1"); $("iDica").hidden = true; });
+
+/* ---------- MINHA UNIDADE ---------- */
+let uDados = null, uF = "all", uSelU = "";
+const PAG_CLS = { "Quitado": "ok", "Isento": "res", "Em andamento": "mid", "Só iniciou": "mid", "Sem pagamento": "no" };
+const quitou = x => /quitado|isento/i.test(x.pagamento || "");
+const camPaga = x => !!(x.camiseta && x.camiseta.status === "PAGO");
+async function loadUnidade(){ uDados = await api("unidade", uSelU ? { unidade: uSelU } : undefined); renderUnidade(); }
+function renderUnidade(){
+  const j = uDados; if (!j) return;
+  $("uLbl").textContent = ehDirecao() ? "Unidade" : "Minha unidade";
+  $("uNome").textContent = j.unidade || "Sem unidade";
+  const sel = $("uSel"); sel.hidden = !(j.unidades && j.unidades.length);
+  if (!sel.hidden) sel.innerHTML = j.unidades.map(u => `<option${u === j.unidade ? " selected" : ""}>${esc(u)}</option>`).join("");
+  const ps = j.pessoas || [];
+  $("uQuit").textContent = `${ps.filter(quitou).length}/${ps.length}`;
+  $("uCam").textContent = `${ps.filter(camPaga).length}/${ps.length}`;
+  $("uBar").textContent = `${ps.filter(x => x.barraca).length}/${ps.length}`;
+  const pend = x => !quitou(x) || !camPaga(x) || !x.barraca;
+  const lista = uF === "pend" ? ps.filter(pend) : ps;
+  $("uList").innerHTML = lista.map(x => {
+    const pg = x.pagamento ? `<span class="pill ${PAG_CLS[x.pagamento] || "res"}">${esc(x.pagamento)}</span>` : "";
+    const cm = x.camiseta ? `<span class="pill ${camPaga(x) ? "ok" : "no"}">${camPaga(x) ? "Camiseta " + esc(x.camiseta.tamanho || "paga") : "Camiseta pendente"}</span>` : '<span class="pill res">Sem camiseta</span>';
+    const br = `<span class="pill ${x.barraca ? "ok" : "no"}">${x.barraca ? esc(x.barraca) : "Sem barraca"}</span>`;
+    return `<li><span class="tag">${esc(iniciais(x.nome).toUpperCase())}</span><span><span class="pn">${esc(x.nome)}</span><span class="pc">${esc(x.cargo || x.categoria)}</span></span><span class="pills">${pg}${cm}${br}</span></li>`;
+  }).join("") || `<li><span></span><span class="muted">${j.unidade ? "Ninguém com pendência." : "O seu nome não está em nenhuma unidade na aba App Membros."}</span></li>`;
+  const ch = j.chamada || {}, d = ch.data ? toDate(ch.data) : null;
+  $("uChCard").hidden = !ps.length;
+  $("uChT").textContent = `Presença · ${ch.evento || "encontro"}`;
+  $("uChSub").textContent = d ? `${WDL[d.getDay()].replace(/^./, c => c.toUpperCase())}, ${dm(ch.data)}. Marque quem veio; a direção vê o total de cada unidade.` : "";
+  $("uCh").innerHTML = ps.map(x => `<li><label><input type="checkbox" value="${esc(x.id)}"${(ch.presentes || []).includes(x.id) ? " checked" : ""}><span>${esc(x.nome)}</span></label></li>`).join("");
+  $("uResCard").hidden = !j.resumoChamada;
+  if (j.resumoChamada) $("uRes").innerHTML = j.resumoChamada.map(x => `<li><span>${esc(x.unidade)}</span><b>${x.presentes == null ? '<span class="muted" style="font-weight:500">sem chamada</span>' : x.presentes + " de " + x.total}</b></li>`).join("");
+}
+document.querySelectorAll("[data-uf]").forEach(b => b.addEventListener("click", () => { uF = b.dataset.uf; document.querySelectorAll("[data-uf]").forEach(x => x.setAttribute("aria-pressed", x === b)); renderUnidade(); }));
+$("uSel").addEventListener("change", async e => { uSelU = e.target.value; $("uList").innerHTML = '<li><div class="skel" style="grid-column:1/-1"></div></li>'; try { await loadUnidade(); } catch (err) { toast(err.message, true); } });
+$("uChGo").addEventListener("click", async () => {
+  const b = $("uChGo"); b.disabled = true; b.textContent = "Salvando…";
+  const presentes = Array.from(document.querySelectorAll("#uCh input:checked")).map(i => i.value);
+  try { uDados = await api("chamada", { presentes, unidade: uDados.unidade }, true); renderUnidade(); toast(`Chamada salva: ${presentes.length} presentes.`); }
+  catch (err) { toast(err.message, true); } finally { b.disabled = false; b.textContent = "Salvar chamada"; }
+});
+
+/* ---------- EVENTO ---------- */
+let evDados = null, evDia = "", alvoPendente = null;
+async function loadEvento(){ evDados = await api("evento"); renderEvento(); }
+function renderEvento(){
+  const it = evDados.itens || [];
+  const dias = it.map(x => x.data).filter((d, i, a) => d && a.indexOf(d) === i).sort();
+  const temSem = it.some(x => !x.data);
+  if (!evDia || (evDia !== "_" && !dias.includes(evDia))) evDia = dias.find(d => d >= today()) || dias[0] || (temSem ? "_" : "");
+  $("evDias").innerHTML = dias.map(d => { const x = toDate(d); return `<button data-ed="${d}" aria-pressed="${d === evDia}">${WD[x.getDay()]} ${x.getDate()}</button>`; }).join("") + (temSem ? `<button data-ed="_" aria-pressed="${evDia === "_"}">A confirmar</button>` : "");
+  const lista = it.filter(x => evDia === "_" ? !x.data : x.data === evDia);
+  $("evT").textContent = evDia === "_" ? "Ainda sem data" : evDia ? `Programação · ${dm(evDia)}` : "Programação";
+  $("evList").innerHTML = lista.map(x => `<li><span class="dt">${esc(x.hora ? x.hora.replace(":", "h") : "–")}</span><span class="dot"></span><span class="tx"><b>${esc(x.atividade)}</b><span>${[x.local, x.obs].filter(Boolean).map(esc).join(" · ")}</span></span></li>`).join("")
+    || '<li><span></span><span></span><span class="tx"><span>A programação ainda não foi publicada. A direção preenche na aba App Evento.</span></span></li>';
+  const pts = evDados.pontos || [];
+  $("evPts").innerHTML = pts.map(p => `<li><span class="mk-s" style="background:${TIPO_COR[p.tipo] || TIPO_COR.Outro}">${esc(TIPO_SIG[p.tipo] || "•")}</span><span class="nm"><b>${esc(p.nome)}</b><small>${esc(p.tipo)}${p.obs ? " · " + esc(p.obs) : ""}</small></span><button type="button" data-ev-pt="${p.row}">Ir até</button></li>`).join("")
+    || '<li><span class="nm"><small>A direção ainda não marcou os pontos no mapa.</small></span></li>';
+}
+$("evDias").addEventListener("click", e => { const b = e.target.closest("[data-ed]"); if (b) { evDia = b.dataset.ed; renderEvento(); } });
+$("evPts").addEventListener("click", e => { const b = e.target.closest("[data-ev-pt]"); if (b) { alvoPendente = { tipo: "ponto", id: +b.dataset.evPt }; go("mapa"); } });
+
+/* ---------- COZINHA ---------- */
+let czDados = null, czDia = "";
+async function loadCozinha(){ czDados = await api("cozinha"); renderCozinha(); }
+function renderCozinha(){
+  const rf = czDados.refeicoes || [], rs = czDados.restricoes || [];
+  $("czP").textContent = czDados.pessoas || "–";
+  const nR = rs.reduce((a, x) => a + (parseInt(x.qtd, 10) || 0), 0);
+  $("czR").textContent = nR || "–"; $("czD").textContent = rf.filter(x => x.cardapio).length + "/" + rf.length;
+  const dias = rf.map(x => x.data).filter((d, i, a) => d && a.indexOf(d) === i).sort();
+  if (!czDia || !dias.includes(czDia)) czDia = dias.find(d => d >= today()) || dias[0] || "";
+  $("czDias").innerHTML = dias.map(d => { const x = toDate(d); return `<button data-cd="${d}" aria-pressed="${d === czDia}">${WD[x.getDay()]} ${x.getDate()}${d === today() ? " · hoje" : ""}</button>`; }).join("");
+  const lista = rf.filter(x => !dias.length || x.data === czDia);
+  $("czList").innerHTML = lista.map(x => `<li><div class="mh"><b>${esc(x.refeicao || "Refeição")}</b><span>${esc(x.hora ? x.hora.replace(":", "h") : "")}</span></div><p class="${x.cardapio ? "" : "tbd"}">${x.cardapio ? esc(x.cardapio) : "Cardápio a definir"}</p>${x.equipe ? `<small>Equipe: ${esc(x.equipe)}</small>` : ""}</li>`).join("")
+    || '<li><p class="tbd">Nenhuma refeição na aba App Cozinha ainda.</p></li>';
+  const rsv = rs.filter(x => x.qtd);
+  $("czRCard").hidden = !rs.length;
+  $("czRes").innerHTML = rs.map(x => `<li><span>${esc(x.tipo)}</span><b>${esc(x.qtd || "–")}</b></li>`).join("");
+}
+$("czDias").addEventListener("click", e => { const b = e.target.closest("[data-cd]"); if (b) { czDia = b.dataset.cd; renderCozinha(); } });
+
+/* ---------- O QUE LEVAR ---------- */
+let ckItens = [];
+const ckLer = () => { try { return JSON.parse(store.get("luminar_check") || "{}"); } catch (e) { return {}; } };
+async function loadChecklist(){ const j = await api("checklist"); ckItens = j.itens || []; renderChecklist(); }
+function renderChecklist(){
+  const m = ckLer(), grupos = ckItens.map(x => x.grupo).filter((g, i, a) => a.indexOf(g) === i);
+  $("ckGrupos").innerHTML = grupos.map(g => `<div class="card"><h2>${esc(g)}</h2><ul class="chk">${ckItens.filter(x => x.grupo === g).map(x => `<li><label><input type="checkbox" data-ck="${esc(x.item)}"${m[x.item] ? " checked" : ""}><span>${esc(x.item)}${x.obs ? `<small>${esc(x.obs)}</small>` : ""}</span></label></li>`).join("")}</ul></div>`).join("")
+    || '<p class="empty">Nenhum item na aba App Checklist.</p>';
+  ckConta();
+}
+function ckConta(){
+  const m = ckLer(), n = ckItens.filter(x => m[x.item]).length;
+  $("ckBar").style.width = (ckItens.length ? n / ckItens.length * 100 : 0) + "%";
+  $("ckCnt").textContent = ckItens.length ? (n === ckItens.length ? "Tudo pronto! Boa viagem." : `${n} de ${ckItens.length} itens prontos`) : "";
+}
+function mochila(){
+  const c = cacheLer("checklist"), it = (c && c.itens) || [], m = ckLer();
+  return { n: it.filter(x => m[x.item]).length, t: it.length };
+}
+$("ckGrupos").addEventListener("change", e => { const i = e.target.closest("[data-ck]"); if (!i) return; const m = ckLer(); if (i.checked) m[i.dataset.ck] = 1; else delete m[i.dataset.ck]; store.set("luminar_check", JSON.stringify(m)); ckConta(); });
+$("ckReset").addEventListener("click", () => { const b = $("ckReset"); if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "Toque de novo para desmarcar tudo"; setTimeout(() => { b.dataset.armed = ""; b.textContent = "Desmarcar tudo"; }, 4000); return; } b.dataset.armed = ""; b.textContent = "Desmarcar tudo"; store.del("luminar_check"); renderChecklist(); });
+
+/* ---------- AVISOS E NOTIFICAÇÕES ---------- */
+const ehIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const instalado = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const pushSuportado = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const b64ToU8 = s => { s = s.replace(/-/g, "+").replace(/_/g, "/"); s += "===".slice((s.length + 3) % 4); return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
+const u8ToB64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const nomeAparelho = () => ehIOS ? "iPhone" : /Android/i.test(navigator.userAgent) ? "Android" : "Computador";
+const swReg = () => Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(() => r(null), 4000))]);
+async function pushEstado(){
+  if (!pushSuportado()) return "sem";
+  if (Notification.permission === "denied") return "negado";
+  try { const reg = await swReg(); if (!reg) return "off"; const s = await reg.pushManager.getSubscription(); return s && Notification.permission === "granted" ? "on" : "off"; } catch (e) { return "off"; }
+}
+async function ativarPush(){
+  if (!pushSuportado()) throw new ApiError(ehIOS && !instalado ? "No iPhone, instale o app na Tela de Início primeiro (Compartilhar › Adicionar à Tela de Início)." : "Este navegador não recebe notificações.");
+  const perm = await Notification.requestPermission();
+  if (perm !== "granted") throw new ApiError(perm === "denied" ? "As notificações estão bloqueadas. Libere nos ajustes do celular, em Notificações › Luminar DSA." : "Permissão não concedida.");
+  const reg = await swReg();
+  if (!reg) throw new ApiError("O app ainda está terminando de instalar. Feche e abra de novo e tente outra vez.");
+  const { chave } = await api("pushChave");
+  let s = await reg.pushManager.getSubscription();
+  if (s && s.options && s.options.applicationServerKey && u8ToB64(s.options.applicationServerKey) !== chave) { await s.unsubscribe(); s = null; }
+  if (!s) s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(chave) });
+  await api("pushSub", { sub: s.toJSON(), aparelho: nomeAparelho() }, true);
+}
+async function desativarPush(){
+  if (!pushSuportado()) return;
+  try { const reg = await swReg(); const s = reg && await reg.pushManager.getSubscription(); if (s) { try { await api("pushSub", { sub: s.toJSON(), remover: true }, true); } catch (e) {} await s.unsubscribe(); } } catch (e) {}
+}
+async function pushReassociar(){ // o mesmo celular passa a receber pela pessoa que entrou
+  try { if (await pushEstado() !== "on") return; const reg = await swReg(); const s = await reg.pushManager.getSubscription(); if (s) await api("pushSub", { sub: s.toJSON(), aparelho: nomeAparelho() }, true); } catch (e) {}
+}
+async function pushUI(){
+  const st = await pushEstado();
+  const txt = { on: "Ativadas neste celular.", off: "Desligadas. Ligue para receber os avisos da direção.", negado: "Bloqueadas nos ajustes do celular (Notificações › Luminar DSA).",
+    sem: ehIOS && !instalado ? "Instale o app na Tela de Início para ativar." : "Este navegador não recebe notificações." }[st];
+  ["avPush", "contaPush"].forEach(id => { const el = $(id); el.checked = st === "on"; el.disabled = st === "sem" || st === "negado"; });
+  $("avPushSt").textContent = txt; $("contaPushSt").textContent = txt;
+  $("avIos").hidden = $("contaIos").hidden = !(ehIOS && !instalado);
+}
+["avPush", "contaPush"].forEach(id => $(id).addEventListener("change", async e => {
+  const on = e.target.checked; e.target.disabled = true;
+  try { if (on) { await ativarPush(); toast("Notificações ativadas neste celular."); } else { await desativarPush(); toast("Notificações desligadas neste celular."); } }
+  catch (err) { toast(err.message || "Não foi possível mudar as notificações.", true); }
+  finally { pushUI(); drawDica(); }
+}));
+let avs = [];
+async function loadAvisos(){ const j = await api("avisos"); avs = j.avisos || []; renderAvisos(); pushUI(); }
+function renderAvisos(){
+  $("avList").innerHTML = avs.map(a => `<li class="card av-it"><div class="av-h"><b>${esc(a.titulo)}</b>${a.para === "Direção" ? '<span class="pill res">Só direção</span>' : ""}</div><p>${esc(a.mensagem).replace(/\n/g, "<br>")}</p><small>${esc(a.por)} · ${esc(quando(a.data))}${a.push ? " · notificação: " + esc(a.push) : ""}</small></li>`).join("")
+    || '<li class="empty">Nenhum aviso ainda.</li>';
+}
+$("avForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const titulo = $("avTit").value.trim(), mensagem = $("avMsg").value.trim(), para = (document.querySelector("input[name=avPara]:checked") || {}).value || "Todos";
+  if (!titulo) { toast("Escreva um título.", true); $("avTit").focus(); return; }
+  if (!mensagem) { toast("Escreva a mensagem.", true); $("avMsg").focus(); return; }
+  const b = $("avGo"); b.disabled = true; b.textContent = "Enviando…";
+  try {
+    const j = await api("notificar", { titulo, mensagem, para }, true);
+    avs = j.avisos || avs; renderAvisos(); $("avTit").value = ""; $("avMsg").value = "";
+    toast(`Aviso publicado. Notificação: ${j.envio ? j.envio.resumo : "—"}.`);
+  } catch (err) { toast(err.message, true); }
+  finally { b.disabled = false; b.textContent = "Enviar aviso e notificação"; }
+});
+
+/* ---------- ACESSOS (direção) ---------- */
+let acs = [], acPerfis = [], acVer = {};
+const normTxt = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+async function loadAcessos(){ const j = await api("acessos"); acs = j.acessos || []; acPerfis = j.perfis || []; renderAcessos(); }
+function waLink(a){
+  const txt = `Olá, ${primeiro(a.nome)}! O seu PIN do app Luminar DSA é ${a.pin}. Abra ${location.origin + location.pathname} e digite o PIN. No iPhone, toque em Compartilhar › Adicionar à Tela de Início para receber os avisos.`;
+  return "https://wa.me/?text=" + encodeURIComponent(txt);
+}
+function renderAcessos(){
+  const q = normTxt($("acQ").value);
+  $("acList").innerHTML = acs.filter(a => !q || normTxt(a.nome + " " + a.cargo + " " + a.perfil).includes(q)).map(a => {
+    const sem = a.perfil === "Sem acesso";
+    return `<li class="ac-it" data-row="${a.row}"><div class="ac-h"><span class="tag">${esc(iniciais(a.nome).toUpperCase())}</span><span><span class="pn">${esc(a.nome)}</span><span class="pc">${esc(a.cargo || a.id)} · ${a.ultimo ? "entrou em " + esc(a.ultimo.slice(0, 10)) : "ainda não entrou"}</span></span>${a.push ? '<span class="pill ok">Notificações</span>' : ""}</div>
+      <div class="ac-r"><select data-ac-perfil aria-label="Perfil de ${esc(a.nome)}">${acPerfis.map(p => `<option${p === a.perfil ? " selected" : ""}>${esc(p)}</option>`).join("")}</select>
+      <button type="button" class="ac-pin" data-ac-ver aria-label="Mostrar o PIN de ${esc(a.nome)}"${sem ? " disabled" : ""}>${sem ? "sem PIN" : acVer[a.row] ? esc(a.pin || "–") : "••••••"}</button></div>
+      ${sem ? "" : `<div class="ac-a"><a href="${waLink(a)}" target="_blank" rel="noopener noreferrer">Enviar PIN no WhatsApp</a><button type="button" data-ac-novo>Gerar PIN novo</button></div>`}</li>`;
+  }).join("") || '<li class="empty">Ninguém encontrado.</li>';
+}
+$("acQ").addEventListener("input", renderAcessos);
+$("acList").addEventListener("click", async e => {
+  const li = e.target.closest("[data-row]"); if (!li) return; const row = +li.dataset.row;
+  if (e.target.closest("[data-ac-ver]")) { acVer[row] = !acVer[row]; renderAcessos(); return; }
+  const nb = e.target.closest("[data-ac-novo]");
+  if (nb) {
+    if (!nb.dataset.armed) { nb.dataset.armed = "1"; nb.textContent = "Toque de novo para confirmar"; setTimeout(() => { if (nb.isConnected) { nb.dataset.armed = ""; nb.textContent = "Gerar PIN novo"; } }, 4000); return; }
+    nb.disabled = true; nb.textContent = "Gerando…";
+    try { const j = await api("acesso", { row, novoPin: true }, true); acs = j.acessos || acs; acVer[row] = true; renderAcessos(); toast("PIN novo gerado. O PIN antigo parou de funcionar."); }
+    catch (err) { toast(err.message, true); renderAcessos(); }
+  }
+});
+$("acList").addEventListener("change", async e => {
+  const s = e.target.closest("[data-ac-perfil]"); if (!s) return; const row = +s.closest("[data-row]").dataset.row;
+  s.disabled = true;
+  try { const j = await api("acesso", { row, perfil: s.value }, true); acs = j.acessos || acs; renderAcessos(); toast("Perfil atualizado."); }
+  catch (err) { toast(err.message, true); renderAcessos(); }
+});
+$("acForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const nome = $("acNome").value.trim(); if (!nome) { toast("Digite o nome.", true); return; }
+  const b = $("acGo"); b.disabled = true; b.textContent = "Adicionando…";
+  try { const j = await api("acesso", { novo: true, nome, cargo: $("acCargo").value.trim(), perfil: $("acPerfil").value }, true); acs = j.acessos || acs; const n = acs.find(a => a.nome === nome); if (n) acVer[n.row] = true; renderAcessos(); $("acNome").value = ""; $("acCargo").value = ""; toast(`${nome} adicionado. Envie o PIN pelo WhatsApp.`); }
+  catch (err) { toast(err.message, true); } finally { b.disabled = false; b.textContent = "Adicionar e gerar PIN"; }
+});
+
+/* ---------- MEU CRACHÁ ---------- */
+let mcAtual = null;
+async function loadCracha(){
+  let m = null, off = false;
+  const k = "meu_" + (SES && SES.id);
+  if (!mcAtual) { const s = await idb.get(k); if (s) await drawMc(s, false); }
+  try { const j = await api("meuCracha"); m = j.membro; idb.set(k, m); }
+  catch (err) { m = await idb.get(k); if (!m) { $("mcN").textContent = err.message; return; } off = err.code === "net"; }
+  await drawMc(m, off);
+}
+async function drawMc(m, off){
+  mcAtual = m;
+  $("mcPh").innerHTML = m.foto ? `<img src="${m.foto}" alt="Foto de ${esc(m.nome)}">` : esc(iniciais(m.nome).toUpperCase());
+  $("mcN").textContent = m.nome; $("mcC").textContent = m.cargo || m.categoria || "Membro";
+  $("mcD").textContent = brDate(m.nascimento) || "—"; $("mcU").textContent = m.unidade || "—"; $("mcI").textContent = m.id || "—";
+  const Q = $("mcQ");
+  if (m.qrTexto) { Q.className = "cred-qr tap"; try { Q.innerHTML = await qrSvg(m.qrTexto); } catch (e) { Q.className = "cred-qr none"; Q.textContent = "Não foi possível desenhar o QR Code."; } }
+  else if (m.qrImg) { Q.className = "cred-qr tap"; Q.innerHTML = `<img src="${m.qrImg}" alt="QR Code">`; }
+  else { Q.className = "cred-qr none"; Q.textContent = "QR Code ainda não cadastrado. Peça para a direção enviar."; }
+  $("mcOff").hidden = !off;
+}
+$("mcQ").addEventListener("click", () => { if (mcAtual) { credAtual = mcAtual; openQRF(); } });
+$("mcQ").addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && mcAtual) { e.preventDefault(); credAtual = mcAtual; openQRF(); } });
+
+/* ---------- MINHA CONTA E FACE ID ---------- */
+const bioNome = () => ehIOS ? "Face ID" : "biometria";
+const rnd = n => crypto.getRandomValues(new Uint8Array(n));
+async function bioSuportado(){ try { return !!(window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); } catch (e) { return false; } }
+function bioAtivo(){ try { const b = JSON.parse(store.get("luminar_bio") || "null"); return !!(b && SES && b.u === SES.id); } catch (e) { return false; } }
+async function bioAtivar(){
+  const cred = await navigator.credentials.create({ publicKey: {
+    challenge: rnd(32), rp: { name: "Luminar DSA", id: location.hostname },
+    user: { id: new TextEncoder().encode(SES.id), name: SES.nome, displayName: SES.nome },
+    pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+    authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "discouraged" },
+    timeout: 60000, attestation: "none" } });
+  store.set("luminar_bio", JSON.stringify({ id: u8ToB64(cred.rawId), u: SES.id }));
+}
+async function bioVerificar(){
+  const b = JSON.parse(store.get("luminar_bio") || "null"); if (!b) return;
+  await navigator.credentials.get({ publicKey: { challenge: rnd(32), rpId: location.hostname, userVerification: "required", timeout: 60000,
+    allowCredentials: [{ type: "public-key", id: b64ToU8(b.id), transports: ["internal"] }] } });
+}
+let travado = false, saiuEm = 0, iniciado = false;
+function travar(){
+  travado = true; $("bio").hidden = false; $("bioMsg").textContent = "";
+  $("bioN").textContent = `Olá, ${primeiro(SES.nome)}!`; $("bioTx").textContent = `Use o ${bioNome()} para abrir o app.`;
+  $("bioGo").textContent = `Entrar com ${bioNome()}`; $("lxFab").hidden = true;
+  setTimeout(() => desbloquear(true), 300); // tenta abrir o Face ID sozinho; se o iPhone não deixar, fica o botão
+}
+let desbloqueando = false;
+async function desbloquear(auto){
+  if (desbloqueando || !travado) return; desbloqueando = true;
+  try { await bioVerificar(); travado = false; $("bio").hidden = true; $("lxFab").hidden = view === "mapa"; if (!iniciado) boot(); else refresh(); }
+  catch (err) { if (!auto) $("bioMsg").textContent = `Não deu certo. Tente de novo ou entre com o PIN.`; }
+  finally { desbloqueando = false; }
+}
+$("bioGo").addEventListener("click", () => desbloquear(false));
+$("bioPin").addEventListener("click", () => { $("bio").hidden = true; travado = false; sairSessao("Digite o seu PIN pessoal."); });
+async function abrirConta(){
+  if (!SES) return;
+  $("contaAv").textContent = iniciais(SES.nome).toUpperCase(); $("contaN").textContent = SES.nome;
+  $("contaC").textContent = [SES.cargo, SES.unidade, SES.perfil === "Direção" ? "Direção · app completo" : SES.perfil === "Apoio" ? "Apoio" : "Diretoria"].filter(Boolean).join(" · ");
+  $("contaBioT").textContent = `Entrar com ${bioNome()}`; $("contaBioSt").textContent = `Abre o app com ${ehIOS ? "o seu rosto" : "a sua digital"}, sem digitar o PIN.`;
+  $("contaBio").checked = bioAtivo(); $("contaBioBox").hidden = !(await bioSuportado());
+  $("contaBg").hidden = false; document.body.style.overflow = "hidden"; pushUI();
+}
+function fecharConta(){ $("contaBg").hidden = true; document.body.style.overflow = ""; }
+$("contaBtn").addEventListener("click", abrirConta);
+$("contaX").addEventListener("click", fecharConta);
+$("contaBg").addEventListener("click", e => { if (e.target === $("contaBg")) fecharConta(); });
+$("contaBio").addEventListener("change", async e => {
+  if (e.target.checked) { try { await bioAtivar(); toast(`${bioNome()} ligado: na próxima vez o app abre com ${bioNome()}.`); } catch (err) { e.target.checked = false; toast(`Não foi possível ligar o ${bioNome()}.`, true); } }
+  else { store.del("luminar_bio"); toast(`${bioNome()} desligado.`); }
+});
+async function atualizarEu(){
+  try {
+    const j = await api("eu"); const mudou = j.perfil !== SES.perfil;
+    Object.assign(SES, { id: j.id, nome: j.nome, cargo: j.cargo, perfil: j.perfil, unidade: j.unidade, temCracha: j.temCracha });
+    store.set("luminar_sessao", JSON.stringify(SES));
+    if (mudou) { cacheLimpar(); aplicarPerfil(); go(pode(view) ? view : "inicio"); }
+  } catch (e) {}
+}
+
+/* ---------- início ---------- */
+function boot(){
+  iniciado = true; const h = location.hash.slice(1), v = TITLES[h] && pode(h) ? h : "inicio";
+  if (!ehAba(v)) { history.replaceState({ v: "inicio" }, "", "#inicio"); view = "inicio"; pilha = []; }
+  go(v);
+}
+if (!API || API.indexOf("http") !== 0) { boot(); toast("Falta configurar a URL do Apps Script no config.js.", true); }
+else if (!TK) showGate();
+else { aplicarPerfil(); tkSW(TK); if (bioAtivo()) travar(); else boot(); atualizarEu(); pushReassociar(); }
+}
