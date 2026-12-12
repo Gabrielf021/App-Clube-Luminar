@@ -985,7 +985,7 @@ async function entrarNav(){
     else { window.addEventListener("deviceorientationabsolute", bussola); window.addEventListener("deviceorientation", bussola); }
   } catch (e) {}
   pedirTela();
-  if (mapa) { mapa.invalidateSize(); if (mapa.setPitch) mapa.setPitch(40); }
+  if (mapa) { mapa.invalidateSize();  }
   atualizarNav(); navCamera(true);
 }
 function sairNav(parar){
@@ -1006,7 +1006,7 @@ function somUI(){
 }
 $("nvSom").addEventListener("click", () => { vozLigada = !vozLigada; store.set("luminar_voz", vozLigada ? "1" : "0"); if (!vozLigada) { try { speechSynthesis.cancel(); } catch (e) {} } somUI(); });
 $("nvSair").addEventListener("click", () => sairNav(true));
-$("nvCentro").addEventListener("click", () => { navSeguir = true; $("nvCentro").hidden = true; if (mapa && mapa.setPitch) mapa.setPitch(40); navCamera(true); });
+$("nvCentro").addEventListener("click", () => { navSeguir = true; $("nvCentro").hidden = true; navCamera(true); });
 $("nvVisao").addEventListener("click", () => {
   const t = alvoPos(); if (!mapa || !t) return;
   navSeguir = false; $("nvCentro").hidden = false;

@@ -1,5 +1,5 @@
 // Luminar DSA — cache para abrir o app sem internet
-const CACHE = "luminar-v21";
+const CACHE = "luminar-v22";
 const TILES = "luminar-tiles-v1";
 const SHELL = ["./", "index.html", "app.js", "config.js", "logo.jpg", "icon-180.png", "icon-192.png", "icon-512.png", "manifest.webmanifest", "vendor/qrcode.js", "vendor/jsqr.js", "vendor/leaflet/leaflet.js", "vendor/leaflet-rotate/leaflet-rotate.js", "vendor/leaflet/leaflet.css"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
@@ -9,7 +9,7 @@ self.addEventListener("fetch", e => {
   if (req.method !== "GET") return;
   if (url.origin === location.origin) {
     // rede primeiro (sempre a versão mais nova), cópia salva se estiver sem internet
-    e.respondWith(fetch(req).then(r => { if (r.ok) { const c = r.clone(); caches.open(CACHE).then(x => x.put(req, c)); } return r; })
+    e.respondWith(fetch(req, { cache: "no-cache" }).then(r => { if (r.ok) { const c = r.clone(); caches.open(CACHE).then(x => x.put(req, c)); } return r; })
       .catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || caches.match("index.html"))));
   } else if (/(^|\.)tile\.openstreetmap\.org$|^server\.arcgisonline\.com$/.test(url.hostname)) {
     // pedaços do mapa já vistos ficam guardados para abrir sem internet no parque
