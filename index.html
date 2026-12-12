@@ -43,6 +43,8 @@ button,input,select{font:inherit}
 .iconbtn.spin svg{animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 
+body.no-scroll{overflow:hidden}
+body.no-scroll .toast{bottom:calc(var(--nav-h) + var(--safe-b) + 96px)}
 .wrap{max-width:600px;margin:0 auto;padding:16px 16px calc(var(--nav-h) + var(--safe-b) + 92px)}
 
 /* navegação inferior */
@@ -437,6 +439,116 @@ fieldset.f{border:0;margin:0 0 14px;padding:0}
   </form>
 </div>
 
+<!-- ===== MAPA ===== -->
+<style>
+#v-mapa{position:fixed;left:0;right:0;top:var(--map-top,64px);bottom:calc(var(--nav-h) + var(--safe-b));padding:0;z-index:5}
+#map{position:absolute;inset:0;background:#dfe6f2}
+.mp-top{position:absolute;top:10px;left:10px;right:10px;z-index:500;display:flex;gap:8px;align-items:flex-start;pointer-events:none}
+.mp-top>*{pointer-events:auto}
+.mp-seg{display:flex;background:#fff;border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.25);overflow:hidden}
+.mp-seg button{border:0;background:transparent;font:700 13px Inter,sans-serif;color:#141a2b;padding:0 12px;min-height:40px;cursor:pointer}
+.mp-seg button[aria-pressed="true"]{background:#0B1638;color:#F5C518}
+.mp-btns{position:absolute;right:10px;top:60px;z-index:500;display:flex;flex-direction:column;gap:8px}
+.mp-btn{width:46px;height:46px;border-radius:14px;border:0;background:#fff;color:#0B1638;display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer;position:relative}
+.mp-btn[aria-pressed="true"]{background:#0B1638;color:#F5C518}
+.mp-btn .cnt{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:99px;background:#F5C518;color:#0B1638;font:800 11px Inter,sans-serif;display:grid;place-items:center;padding:0 4px}
+.mp-btn:focus-visible,.mp-seg button:focus-visible{outline:3px solid #F5C518;outline-offset:2px}
+.mp-hint{position:absolute;left:50%;top:60px;transform:translateX(-50%);z-index:500;background:#0B1638;color:#fff;border:2px solid #F5C518;border-radius:14px;padding:10px 14px;font:600 13px Inter,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.35);max-width:calc(100% - 90px);text-align:center}
+.mp-nav{position:absolute;left:10px;right:10px;bottom:10px;z-index:500;background:#0B1638;color:#fff;border:2px solid #F5C518;border-radius:18px;padding:10px 12px;display:flex;align-items:center;gap:12px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.mp-nav .arw{width:46px;height:46px;border-radius:14px;background:#F5C518;color:#0B1638;display:grid;place-items:center;flex:none}
+.mp-nav .arw svg{transition:transform .3s}
+.mp-nav b{display:block;font:800 15px Montserrat,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mp-nav span{font-size:13px;color:#c9d2ea}
+.mp-nav .tx{flex:1;min-width:0}
+.mp-nav a,.mp-nav button{flex:none}
+.mp-nav a{color:#F5C518;font:700 12px Inter,sans-serif;text-decoration:none;border:1px solid rgba(245,197,24,.5);border-radius:10px;padding:8px}
+.mp-nav .x{width:36px;height:36px;border-radius:10px;border:0;background:rgba(255,255,255,.1);color:#fff;font-size:20px;cursor:pointer}
+.mk{width:34px;height:34px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);display:grid;place-items:center;border:2px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,.4)}
+.mk i{transform:rotate(45deg);font:800 12px Inter,sans-serif;color:#fff;font-style:normal}
+.mkp{width:36px;height:36px;border-radius:50%;background:#0B1638;border:3px solid #F5C518;color:#F5C518;display:grid;place-items:center;font:800 12px Montserrat,sans-serif;box-shadow:0 3px 8px rgba(0,0,0,.4)}
+.mkp.old{opacity:.55}
+.me{width:18px;height:18px;border-radius:50%;background:#1c7ed6;border:3px solid #fff;box-shadow:0 0 0 6px rgba(28,126,214,.25)}
+.leaflet-popup-content{margin:12px 14px;font:500 13px Inter,sans-serif;color:#141a2b}
+.pp b{display:block;font:800 15px Montserrat,sans-serif}
+.pp small{display:block;color:#5a6275;margin:2px 0 8px}
+.pp .acts{display:flex;gap:6px;flex-wrap:wrap}
+.pp button{border:0;border-radius:10px;padding:8px 10px;font:700 12px Inter,sans-serif;cursor:pointer;background:#eef2fa;color:#141a2b}
+.pp button.go{background:#0B1638;color:#F5C518}
+.plist{list-style:none;margin:6px 0 0;padding:0}
+.plist li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.plist li:last-child{border-bottom:0}
+.plist .mkp{width:36px;height:36px;flex:none}
+.plist .nm{flex:1;min-width:0}
+.plist .nm b{display:block;font-size:14px}
+.plist .nm small{color:var(--muted);font-size:12px}
+.plist button{border:0;border-radius:10px;background:var(--navy);color:var(--gold);font:700 12px Inter,sans-serif;padding:9px 12px;cursor:pointer;min-height:40px}
+.sharebox{display:flex;align-items:center;gap:10px;background:var(--soft);border-radius:14px;padding:10px 12px;margin:6px 0 12px}
+.sharebox .tx{flex:1;font-size:13px}
+.sharebox .tx b{display:block;font-size:14px}
+.sw{position:relative;width:52px;height:30px;flex:none}
+.sw input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.sw span{position:absolute;inset:0;border-radius:99px;background:#b8c1d6;transition:.2s;pointer-events:none}
+.sw span::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.2s}
+.sw input:checked+span{background:#17703b}
+.sw input:checked+span::after{left:25px}
+.sw input:focus-visible+span{outline:3px solid var(--gold);outline-offset:2px}
+.tipos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.tipos label{display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);border-radius:12px;padding:8px 10px;font:600 13px Inter,sans-serif;cursor:pointer;min-height:42px}
+.tipos input{accent-color:#0B1638}
+.tipos i{width:14px;height:14px;border-radius:50%;flex:none}
+</style>
+<section id="v-mapa" class="view" hidden>
+  <div id="map" role="application" aria-label="Mapa do Parque do Peão"></div>
+  <div class="mp-top">
+    <div class="mp-seg" role="group" aria-label="Tipo de mapa">
+      <button type="button" data-camada="sat" aria-pressed="true">Satélite</button>
+      <button type="button" data-camada="rua" aria-pressed="false">Mapa</button>
+    </div>
+  </div>
+  <div class="mp-btns">
+    <button type="button" class="mp-btn" id="mpMe" aria-label="Centralizar na minha localização"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+    <button type="button" class="mp-btn" id="mpPeople" aria-label="Pessoas no mapa e compartilhar localização"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14.6c1.9.7 3.1 2.5 3.5 5.4"/></svg><span class="cnt" id="mpCnt" hidden>0</span></button>
+    <button type="button" class="mp-btn" id="mpAdd" aria-label="Marcar um ponto no mapa" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button type="button" class="mp-btn" id="mpFit" aria-label="Ver o parque inteiro"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  </div>
+  <div class="mp-hint" id="mpHint" hidden>Toque no mapa onde fica o ponto</div>
+  <div class="mp-nav" id="mpNav" hidden aria-live="polite">
+    <span class="arw"><svg id="mpArw" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4"/><path d="M5 11l7-7 7 7"/></svg></span>
+    <div class="tx"><b id="mpNavN">—</b><span id="mpNavD">—</span></div>
+    <a id="mpNavG" href="#" target="_blank" rel="noopener noreferrer">Rota</a>
+    <button type="button" class="x" id="mpNavX" aria-label="Parar de seguir">×</button>
+  </div>
+</section>
+
+<div class="sheet-bg" id="ptSheetBg" hidden>
+  <form class="sheet" id="ptForm" role="dialog" aria-modal="true" aria-labelledby="ptTitle" novalidate>
+    <div class="grab"></div>
+    <h3 id="ptTitle">Novo ponto</h3>
+    <p class="sub" id="ptSub"></p>
+    <fieldset class="f"><legend>Tipo</legend><div class="tipos" id="ptTipos"></div></fieldset>
+    <div class="f"><label for="ptNome">Nome</label><input id="ptNome" autocomplete="off" placeholder="Ex.: Cozinha do Luminar"></div>
+    <div class="f"><label for="ptObs">Observação <span class="muted" style="font-weight:500">(opcional)</span></label><input id="ptObs" autocomplete="off" placeholder="Ex.: ao lado da caixa d'água"></div>
+    <button class="btn" id="ptGo" type="submit">Salvar ponto</button>
+    <button class="linkb" id="ptDel" type="button" style="width:100%;margin-top:6px;color:var(--no)" hidden>Excluir ponto</button>
+    <button class="linkb muted" id="ptClose" type="button" style="width:100%;margin-top:2px">Cancelar</button>
+  </form>
+</div>
+
+<div class="sheet-bg" id="pplSheetBg" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pplTitle">
+    <div class="grab"></div>
+    <h3 id="pplTitle">Achar alguém</h3>
+    <div class="f" style="margin-bottom:0"><label for="pplEu">Quem é você?</label><select id="pplEu"><option value="">Escolha o seu nome…</option></select></div>
+    <div class="sharebox">
+      <div class="tx"><b>Compartilhar minha localização</b><span id="pplShareSt">Desligado. Só aparece enquanto o app está aberto.</span></div>
+      <label class="sw"><input type="checkbox" id="pplShare" aria-label="Compartilhar minha localização"><span></span></label>
+    </div>
+    <h4 style="margin:0;font:800 14px Montserrat,sans-serif">No mapa agora</h4>
+    <ul class="plist" id="pplList"></ul>
+    <button class="linkb muted" id="pplClose" type="button" style="width:100%;margin-top:8px">Fechar</button>
+  </div>
+</div>
+
 <!-- ===== CRACHÁS ===== -->
 <style>
 .cstat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -627,7 +739,7 @@ fieldset.f{border:0;margin:0 0 14px;padding:0}
 <nav class="nav" role="tablist" aria-label="Seções">
   <button role="tab" data-v="inicio" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>Início</button>
   <button role="tab" data-v="lancar" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M7 15h4"/></svg>Lançar</button>
-  <button role="tab" data-v="painel" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg>Painel</button>
+  <button role="tab" data-v="mapa" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>Mapa</button>
   <button role="tab" data-v="camisetas" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M8 3l-5 3 2 5 3-1v11h8V10l3 1 2-5-5-3c-.5 1.7-2 3-4 3s-3.5-1.3-4-3z"/></svg>Camisetas</button>
   <button role="tab" data-v="barracas" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L2 20h20L12 3z"/><path d="M12 3v17"/><path d="M12 20l-4-7"/></svg>Barracas</button>
   <button role="tab" data-v="crachas" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 3v3h6V3"/><circle cx="12" cy="11" r="2.5"/><path d="M8 17c.7-1.8 2.2-2.7 4-2.7s3.3.9 4 2.7"/></svg>Crachás</button>
@@ -707,7 +819,7 @@ let PIN = store.get("luminar_pin") || "";
 
 class ApiError extends Error { constructor(m, code){ super(m); this.code = code; } }
 /* cache local: cada aba aparece na hora com os últimos dados e depois se atualiza */
-const CACHE_ACOES = ["inicio", "pagamentos", "painel", "camisetas", "barracas", "provas", "membros"];
+const CACHE_ACOES = ["mapa", "inicio", "pagamentos", "painel", "camisetas", "barracas", "provas", "membros"];
 let modoCache = false, avisouOffline = false;
 const cacheLer = a => { try { const v = localStorage.getItem("luminar_c_" + a); return v ? JSON.parse(v) : null; } catch (e) { return null; } };
 const cacheGravar = (a, j) => { try { localStorage.setItem("luminar_c_" + a, JSON.stringify(j)); } catch (e) {} };
@@ -752,7 +864,7 @@ $("gateForm").addEventListener("submit", async e => {
 $("logout").addEventListener("click", () => { store.del("luminar_pin"); store.del("luminar_lactea"); cacheLimpar(); lxMsgs = []; PIN = ""; showGate("Digite o PIN para entrar de novo."); });
 
 /* ---------- navegação ---------- */
-const TITLES = { inicio:"Início", lancar:"Pagamentos", painel:"Painel do Campori", camisetas:"Camisetas", barracas:"Barracas", crachas:"Crachás", provas:"Provas DSA" };
+const TITLES = { inicio:"Início", lancar:"Pagamentos", painel:"Painel do Campori", camisetas:"Camisetas", barracas:"Barracas", crachas:"Crachás", provas:"Provas DSA", mapa:"Mapa do Parque" };
 let view = "inicio";
 const loaded = {};
 function go(v){
@@ -762,11 +874,14 @@ function go(v){
   document.querySelectorAll(".view").forEach(s => s.hidden = s.id !== "v-" + v);
   $("title").textContent = TITLES[v];
   window.scrollTo(0, 0);
+  document.body.classList.toggle("no-scroll", v === "mapa");
   if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v);
+  const lf = $("lxFab"); if (lf && PIN) lf.hidden = v === "mapa";
+  if (v !== "mapa" && typeof pararGPS === "function" && !compartilhando()) pararGPS();
   refresh();
 }
 document.querySelectorAll(".nav button").forEach(b => b.addEventListener("click", () => go(b.dataset.v)));
-const VIEW_ACAO = { inicio: "inicio", lancar: "pagamentos", painel: "painel", camisetas: "camisetas", barracas: "barracas", provas: "provas", crachas: "membros" };
+const VIEW_ACAO = { mapa: "mapa", inicio: "inicio", lancar: "pagamentos", painel: "painel", camisetas: "camisetas", barracas: "barracas", provas: "provas", crachas: "membros" };
 function carregarView(v){
   if (v === "inicio") return loadInicio();
   if (v === "lancar") return loadLanc();
@@ -775,6 +890,7 @@ function carregarView(v){
   if (v === "crachas") return loadCrachas();
   if (v === "painel") return loadPainel();
   if (v === "camisetas") return loadCam();
+  if (v === "mapa") return loadMapa();
 }
 async function comCache(v){ modoCache = true; try { await carregarView(v); } finally { modoCache = false; } }
 let refreshSeq = 0;
@@ -1296,6 +1412,196 @@ $("lxForm").addEventListener("submit", e => { e.preventDefault(); lxSend($("lxIn
 $("lxIn").addEventListener("input", lxGrow);
 $("lxIn").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(hover:hover)").matches) { e.preventDefault(); lxSend($("lxIn").value); } });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("lx").hidden) lxClose(); });
+
+/* ---------- MAPA ---------- */
+const PARQUE = [-20.5094, -48.6007];
+const TIPO_COR = { "Cozinha": "#d9480f", "Acampamento": "#2b8a3e", "Arena": "#b08900", "Banheiro": "#1c7ed6", "Ponto de encontro": "#7048e8", "Enfermaria": "#e03131", "Provas": "#0c8599", "Outro": "#495057" };
+const TIPO_SIG = { "Cozinha": "CZ", "Acampamento": "AC", "Arena": "AR", "Banheiro": "WC", "Ponto de encontro": "PE", "Enfermaria": "+", "Provas": "PV", "Outro": "•" };
+let mapa = null, camadas = {}, grpPontos = null, grpPessoas = null, meMk = null, meCirc = null, linha = null;
+let pontos = [], pessoas = [], minhaPos = null, watchId = null, alvo = null, modoAdd = false, ptEdit = null, ptNovo = null;
+let pollMapa = null, ultimoEnvio = 0, posEnviada = null, membrosEu = [];
+const eu = () => { try { return JSON.parse(store.get("luminar_eu") || "null"); } catch (e) { return null; } };
+const compartilhando = () => store.get("luminar_share") === "1";
+function distM(a, b){ const R = 6371000, r = Math.PI / 180, dLa = (b[0] - a[0]) * r, dLo = (b[1] - a[1]) * r; const x = Math.sin(dLa / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); }
+function rumo(a, b){ const r = Math.PI / 180, y = Math.sin((b[1] - a[1]) * r) * Math.cos(b[0] * r), x = Math.cos(a[0] * r) * Math.sin(b[0] * r) - Math.sin(a[0] * r) * Math.cos(b[0] * r) * Math.cos((b[1] - a[1]) * r); return (Math.atan2(y, x) / r + 360) % 360; }
+const DIRS = ["norte", "nordeste", "leste", "sudeste", "sul", "sudoeste", "oeste", "noroeste"];
+const fmtD = m => m < 1000 ? Math.round(m / 5) * 5 + " m" : (m / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " km";
+const ha = s => s < 60 ? "agora" : s < 3600 ? `há ${Math.floor(s / 60)} min` : "há mais de 1 h";
+function posTopo(){ const h = document.querySelector(".top"); if (h) document.documentElement.style.setProperty("--map-top", h.getBoundingClientRect().bottom + "px"); }
+async function garantirMapa(){
+  if (mapa) { setTimeout(() => mapa.invalidateSize(), 50); return; }
+  if (!document.querySelector('link[href="vendor/leaflet/leaflet.css"]')) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "vendor/leaflet/leaflet.css"; document.head.appendChild(l); }
+  await loadScript("vendor/leaflet/leaflet.js");
+  posTopo();
+  mapa = L.map("map", { zoomControl: false, attributionControl: true }).setView(PARQUE, 16);
+  camadas.sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 20, maxNativeZoom: 19, attribution: "Imagens © Esri" });
+  camadas.rua = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 20, maxNativeZoom: 19, attribution: "© OpenStreetMap" });
+  camadas.sat.addTo(mapa);
+  grpPontos = L.layerGroup().addTo(mapa); grpPessoas = L.layerGroup().addTo(mapa);
+  mapa.on("click", e => { if (!modoAdd) return; abrirPonto(null, [e.latlng.lat, e.latlng.lng]); setModoAdd(false); });
+  setTimeout(() => mapa.invalidateSize(), 100);
+}
+document.querySelectorAll("[data-camada]").forEach(b => b.addEventListener("click", () => {
+  if (!mapa) return; Object.values(camadas).forEach(c => mapa.removeLayer(c)); camadas[b.dataset.camada].addTo(mapa);
+  document.querySelectorAll("[data-camada]").forEach(x => x.setAttribute("aria-pressed", x === b));
+}));
+function iconePonto(t){ const c = TIPO_COR[t] || TIPO_COR.Outro; return L.divIcon({ className: "", html: `<div class="mk" style="background:${c}"><i>${esc(TIPO_SIG[t] || "•")}</i></div>`, iconSize: [34, 34], iconAnchor: [17, 34], popupAnchor: [0, -32] }); }
+function iconePessoa(p){ const old = Date.now() - p.t > 3 * 60 * 1000; return L.divIcon({ className: "", html: `<div class="mkp${old ? " old" : ""}">${esc(iniciais(p.nome).toUpperCase())}</div>`, iconSize: [36, 36], iconAnchor: [18, 18], popupAnchor: [0, -18] }); }
+function popupPonto(p){
+  const d = minhaPos ? ` · ${fmtD(distM(minhaPos, [p.lat, p.lng]))} de você` : "";
+  return `<div class="pp"><b>${esc(p.nome)}</b><small>${esc(p.tipo)}${d}${p.obs ? "<br>" + esc(p.obs) : ""}</small><div class="acts"><button type="button" class="go" data-ir-ponto="${p.row}">Ir até aqui</button><button type="button" data-edit-ponto="${p.row}">Editar</button></div></div>`;
+}
+function popupPessoa(p){
+  const d = minhaPos ? ` · ${fmtD(distM(minhaPos, [p.lat, p.lng]))} de você` : "";
+  return `<div class="pp"><b>${esc(tc(p.nome))}</b><small>Atualizado ${ha(Math.round((Date.now() - p.t) / 1000))}${d}</small><div class="acts"><button type="button" class="go" data-ir-pessoa="${esc(p.id)}">Ir até a pessoa</button></div></div>`;
+}
+function desenhar(){
+  if (!mapa) return;
+  grpPontos.clearLayers(); grpPessoas.clearLayers();
+  pontos.forEach(p => L.marker([p.lat, p.lng], { icon: iconePonto(p.tipo), title: p.nome, keyboard: true }).bindPopup(() => popupPonto(p)).addTo(grpPontos));
+  const meu = (eu() || {}).id;
+  const vivos = pessoas.filter(p => Date.now() - p.t < 10 * 60 * 1000 && p.id !== meu);
+  vivos.forEach(p => L.marker([p.lat, p.lng], { icon: iconePessoa(p), title: p.nome, keyboard: true, zIndexOffset: 500 }).bindPopup(() => popupPessoa(p)).addTo(grpPessoas));
+  $("mpCnt").hidden = !vivos.length; $("mpCnt").textContent = vivos.length;
+  atualizarNav();
+  if (!$("pplSheetBg").hidden) desenharPessoas();
+}
+document.addEventListener("click", e => {
+  const a = e.target.closest("[data-ir-ponto]"), b = e.target.closest("[data-edit-ponto]"), c = e.target.closest("[data-ir-pessoa]");
+  if (a) { seguir({ tipo: "ponto", id: +a.dataset.irPonto }); mapa && mapa.closePopup(); }
+  if (b) { const p = pontos.find(x => x.row === +b.dataset.editPonto); mapa && mapa.closePopup(); if (p) abrirPonto(p); }
+  if (c) { seguir({ tipo: "pessoa", id: c.dataset.irPessoa }); mapa && mapa.closePopup(); fecharPessoas(); }
+});
+async function loadMapa(){
+  await garantirMapa();
+  const j = await api("mapa");
+  pontos = j.pontos || []; pessoas = (j.pessoas || []).map(p => Object.assign({}, p, { t: p.t || Date.now() - (p.idade || 0) * 1000 }));
+  desenhar(); iniciarGPS();
+  if (!modoCache) agendarPoll();
+}
+function agendarPoll(){
+  clearInterval(pollMapa);
+  pollMapa = setInterval(async () => {
+    if (view !== "mapa" || document.hidden) return;
+    try { const j = await api("mapa"); pontos = j.pontos || []; pessoas = j.pessoas || []; desenhar(); } catch (e) {}
+  }, 15000);
+}
+function iniciarGPS(){
+  if (watchId !== null || !navigator.geolocation) return;
+  watchId = navigator.geolocation.watchPosition(onPos, err => { if (err.code === 1) toast("Permita o acesso à localização para ver onde você está no mapa.", true); }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+}
+function pararGPS(){ if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; } }
+function onPos(pos){
+  minhaPos = [pos.coords.latitude, pos.coords.longitude];
+  const acc = pos.coords.accuracy || 0;
+  if (mapa) {
+    if (!meMk) { meMk = L.marker(minhaPos, { icon: L.divIcon({ className: "", html: '<div class="me"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }), zIndexOffset: 1000, interactive: false }).addTo(mapa); meCirc = L.circle(minhaPos, { radius: acc, color: "#1c7ed6", weight: 1, fillOpacity: .1, interactive: false }).addTo(mapa); }
+    else { meMk.setLatLng(minhaPos); meCirc.setLatLng(minhaPos).setRadius(acc); }
+  }
+  atualizarNav();
+  enviarLoc(false, acc);
+}
+async function enviarLoc(forcar, acc){
+  const me = eu(); if (!compartilhando() || !me || !minhaPos) return;
+  const moveu = !posEnviada || distM(posEnviada, minhaPos) > 15;
+  if (!forcar && !moveu && Date.now() - ultimoEnvio < 45000) return;
+  if (!forcar && Date.now() - ultimoEnvio < 15000) return;
+  ultimoEnvio = Date.now(); posEnviada = minhaPos.slice();
+  try { const j = await api("loc", { id: me.id, nome: me.nome, lat: minhaPos[0], lng: minhaPos[1], acc: Math.round(acc || 0) }, true); pessoas = j.pessoas || pessoas; desenhar(); $("pplShareSt").textContent = "Ligado · enviado " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); } catch (e) {}
+}
+setInterval(() => { if (compartilhando() && !document.hidden && minhaPos) enviarLoc(false, 0); }, 20000);
+$("mpMe").addEventListener("click", () => { iniciarGPS(); if (minhaPos && mapa) mapa.setView(minhaPos, Math.max(mapa.getZoom(), 18)); else toast("Procurando a sua localização…"); });
+$("mpFit").addEventListener("click", () => { if (!mapa) return; const pts = pontos.map(p => [p.lat, p.lng]); if (pts.length > 1) mapa.fitBounds(pts, { padding: [40, 40] }); else mapa.setView(PARQUE, 16); });
+function setModoAdd(on){ modoAdd = on; $("mpAdd").setAttribute("aria-pressed", on); $("mpHint").hidden = !on; if (mapa) mapa.getContainer().style.cursor = on ? "crosshair" : ""; }
+$("mpAdd").addEventListener("click", () => setModoAdd(!modoAdd));
+
+// seguir até um ponto ou pessoa
+function alvoPos(){
+  if (!alvo) return null;
+  if (alvo.tipo === "ponto") { const p = pontos.find(x => x.row === alvo.id); return p ? { nome: p.nome, pos: [p.lat, p.lng] } : null; }
+  const p = pessoas.find(x => x.id === alvo.id); return p ? { nome: tc(p.nome), pos: [p.lat, p.lng], t: p.t } : null;
+}
+function seguir(a){ alvo = a; iniciarGPS(); atualizarNav(); const t = alvoPos(); if (t && mapa) { const pts = minhaPos ? [minhaPos, t.pos] : [t.pos]; if (pts.length > 1) mapa.fitBounds(pts, { padding: [70, 70], maxZoom: 18 }); else mapa.setView(t.pos, 18); } }
+function atualizarNav(){
+  const t = alvoPos();
+  if (linha && mapa) { mapa.removeLayer(linha); linha = null; }
+  if (!alvo) { $("mpNav").hidden = true; return; }
+  if (!t) { $("mpNav").hidden = false; $("mpNavN").textContent = alvo.tipo === "pessoa" ? "A pessoa parou de compartilhar" : "Ponto removido"; $("mpNavD").textContent = "Toque em × para fechar"; return; }
+  $("mpNav").hidden = false; $("mpNavN").textContent = t.nome;
+  $("mpNavG").href = `https://www.google.com/maps/dir/?api=1&destination=${t.pos[0]},${t.pos[1]}&travelmode=walking`;
+  if (!minhaPos) { $("mpNavD").textContent = "Procurando a sua localização…"; return; }
+  const d = distM(minhaPos, t.pos), r = rumo(minhaPos, t.pos);
+  $("mpArw").style.transform = `rotate(${r}deg)`;
+  $("mpNavD").textContent = d < 15 ? "Você chegou!" : `${fmtD(d)} para o ${DIRS[Math.round(r / 45) % 8]}` + (t.t ? ` · posição ${ha(Math.round((Date.now() - t.t) / 1000))}` : "");
+  if (mapa) linha = L.polyline([minhaPos, t.pos], { color: "#F5C518", weight: 4, dashArray: "8 8", interactive: false }).addTo(mapa);
+}
+$("mpNavX").addEventListener("click", () => { alvo = null; atualizarNav(); });
+
+// cadastro de pontos
+function abrirPonto(p, pos){
+  ptEdit = p; ptNovo = p ? [p.lat, p.lng] : pos;
+  $("ptTitle").textContent = p ? "Editar ponto" : "Novo ponto";
+  $("ptSub").textContent = p ? `Marcado por ${p.por || "—"}` : "Na posição em que você tocou";
+  const tipoSel = p ? p.tipo : "Ponto de encontro";
+  $("ptTipos").innerHTML = Object.keys(TIPO_COR).map(t => `<label><input type="radio" name="ptTipo" value="${esc(t)}"${t === tipoSel ? " checked" : ""}><i style="background:${TIPO_COR[t]}"></i>${esc(t)}</label>`).join("");
+  $("ptNome").value = p ? p.nome : ""; $("ptObs").value = p ? p.obs : ""; $("ptDel").hidden = !p;
+  $("ptSheetBg").hidden = false; document.body.style.overflow = "hidden";
+}
+function fecharPonto(){ $("ptSheetBg").hidden = true; document.body.style.overflow = ""; }
+$("ptClose").addEventListener("click", fecharPonto);
+$("ptSheetBg").addEventListener("click", e => { if (e.target === $("ptSheetBg")) fecharPonto(); });
+$("ptForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const nome = $("ptNome").value.trim(); if (!nome) { toast("Dê um nome ao ponto.", true); return; }
+  const b = $("ptGo"); b.disabled = true; b.textContent = "Salvando…";
+  try {
+    const me = eu();
+    const j = await api("ponto", { row: ptEdit ? ptEdit.row : "", tipo: (document.querySelector("input[name=ptTipo]:checked") || {}).value, nome, obs: $("ptObs").value.trim(), lat: ptNovo[0], lng: ptNovo[1], por: me ? me.nome : "" }, true);
+    pontos = j.pontos || pontos; desenhar(); fecharPonto(); toast(`${nome} salvo no mapa.`);
+  } catch (err) { toast(err.message, true); } finally { b.disabled = false; b.textContent = "Salvar ponto"; }
+});
+let delArm = false;
+$("ptDel").addEventListener("click", async () => {
+  if (!delArm) { delArm = true; $("ptDel").textContent = "Toque de novo para excluir"; setTimeout(() => { delArm = false; $("ptDel").textContent = "Excluir ponto"; }, 4000); return; }
+  delArm = false;
+  try { const j = await api("ponto", { row: ptEdit.row, excluir: true }, true); pontos = j.pontos || []; if (alvo && alvo.tipo === "ponto" && alvo.id === ptEdit.row) alvo = null; desenhar(); fecharPonto(); toast("Ponto excluído."); }
+  catch (err) { toast(err.message, true); }
+});
+
+// achar alguém
+async function abrirPessoas(){
+  $("pplSheetBg").hidden = false; document.body.style.overflow = "hidden";
+  $("pplShare").checked = compartilhando();
+  $("pplShareSt").textContent = compartilhando() ? "Ligado. Só aparece enquanto o app está aberto." : "Desligado. Só aparece enquanto o app está aberto.";
+  desenharPessoas();
+  if (!membrosEu.length) { try { const j = await api("membros"); membrosEu = (j.membros || []).slice().sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")); } catch (e) {} }
+  const me = eu();
+  $("pplEu").innerHTML = '<option value="">Escolha o seu nome…</option>' + membrosEu.map(m => `<option value="${esc(m.id)}"${me && me.id === m.id ? " selected" : ""}>${esc(m.cracha || m.nome)}</option>`).join("");
+}
+function fecharPessoas(){ $("pplSheetBg").hidden = true; document.body.style.overflow = ""; }
+function desenharPessoas(){
+  const meu = (eu() || {}).id;
+  const vivos = pessoas.filter(p => Date.now() - p.t < 10 * 60 * 1000 && p.id !== meu)
+    .map(p => Object.assign({ d: minhaPos ? distM(minhaPos, [p.lat, p.lng]) : null }, p)).sort((a, b) => (a.d ?? 1e9) - (b.d ?? 1e9));
+  $("pplList").innerHTML = vivos.map(p => `<li><span class="mkp">${esc(iniciais(p.nome).toUpperCase())}</span><span class="nm"><b>${esc(tc(p.nome))}</b><small>${p.d != null ? fmtD(p.d) + " · " : ""}${ha(Math.round((Date.now() - p.t) / 1000))}</small></span><button type="button" data-ir-pessoa="${esc(p.id)}">Ir até</button></li>`).join("")
+    || '<li><span class="nm"><small>Ninguém está compartilhando a localização agora. Peça para a pessoa abrir o app, tocar neste botão e ligar o compartilhamento.</small></span></li>';
+}
+$("mpPeople").addEventListener("click", abrirPessoas);
+$("pplClose").addEventListener("click", fecharPessoas);
+$("pplSheetBg").addEventListener("click", e => { if (e.target === $("pplSheetBg")) fecharPessoas(); });
+$("pplEu").addEventListener("change", e => {
+  const m = membrosEu.find(x => x.id === e.target.value);
+  if (m) store.set("luminar_eu", JSON.stringify({ id: m.id, nome: m.cracha || m.nome })); else store.del("luminar_eu");
+  if (compartilhando()) enviarLoc(true, 0);
+});
+$("pplShare").addEventListener("change", async e => {
+  const me = eu();
+  if (e.target.checked && !me) { e.target.checked = false; toast("Escolha o seu nome primeiro.", true); return; }
+  if (e.target.checked) { store.set("luminar_share", "1"); iniciarGPS(); $("pplShareSt").textContent = "Ligado. Enviando a sua posição…"; enviarLoc(true, 0); }
+  else { store.del("luminar_share"); $("pplShareSt").textContent = "Desligado."; try { const j = await api("loc", { id: me.id, parar: true }, true); pessoas = j.pessoas || pessoas; desenhar(); } catch (err) {} }
+});
+document.addEventListener("keydown", e => { if (e.key !== "Escape") return; if (!$("ptSheetBg").hidden) fecharPonto(); else if (!$("pplSheetBg").hidden) fecharPessoas(); else if (modoAdd) setModoAdd(false); });
+window.addEventListener("resize", () => { posTopo(); mapa && mapa.invalidateSize(); });
 
 /* ---------- PROVAS ---------- */
 async function loadProvas(){
