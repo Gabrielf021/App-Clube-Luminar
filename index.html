@@ -1174,6 +1174,25 @@ $("mForm").addEventListener("submit", async e => {
 });
 
 /* ---------- LACTEA (IA) ---------- */
+// Pôr do sol em Osasco (algoritmo NOAA simplificado), em minutos do dia no horário de Brasília
+function porDoSolMin(ano, mes, dia){
+  const lat = -23.53, lon = -46.79, rad = Math.PI / 180;
+  const N = Math.floor((Date.UTC(ano, mes - 1, dia) - Date.UTC(ano, 0, 0)) / 864e5);
+  const lngH = lon / 15, t = N + ((18 - lngH) / 24), M = 0.9856 * t - 3.289;
+  const L = (M + 1.916 * Math.sin(M * rad) + 0.020 * Math.sin(2 * M * rad) + 282.634 + 360) % 360;
+  let RA = (Math.atan(0.91764 * Math.tan(L * rad)) / rad + 360) % 360;
+  RA = (RA + Math.floor(L / 90) * 90 - Math.floor(RA / 90) * 90) / 15;
+  const sinD = 0.39782 * Math.sin(L * rad), cosD = Math.cos(Math.asin(sinD));
+  const H = Math.acos((Math.cos(90.833 * rad) - sinD * Math.sin(lat * rad)) / (cosD * Math.cos(lat * rad))) / rad / 15;
+  const UT = ((H + RA - 0.06571 * t - 6.622 - lngH) % 24 + 24) % 24;
+  return Math.round(((UT - 3 + 24) % 24) * 60);
+}
+function ehSabado(){
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", weekday: "short", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(new Date()).map(x => [x.type, x.value]));
+  if (p.weekday !== "Fri" && p.weekday !== "Sat") return false;
+  const min = (+p.hour) * 60 + (+p.minute), sol = porDoSolMin(+p.year, +p.month, +p.day);
+  return p.weekday === "Fri" ? min >= sol : min < sol;
+}
 const LX_SUG = ["Quem ainda não pagou nada do Campori?", "Qual é o próximo compromisso?", "Como funciona a prova P4 e como treinar?", "O que cada classe precisa recitar na P1?", "Quais os requisitos da especialidade de Nós e Amarras?", "Quais barracas têm pendência e quem está sem barraca?", "Vai fazer calor em Barretos em janeiro?"];
 let lxMsgs = []; try { lxMsgs = JSON.parse(store.get("luminar_lactea") || "[]"); } catch (e) { lxMsgs = []; }
 let lxBusy = false;
@@ -1189,7 +1208,7 @@ function lxSrc(f){ if (!f || !f.length) return ""; return `<div class="lx-src"><
 function lxDraw(pending){
   const B = $("lxBody");
   if (!lxMsgs.length && !pending) {
-    B.innerHTML = `<div class="lx-hello"><span class="lx-logo" style="margin:0 auto;width:64px;height:64px;border-radius:20px"><svg width="40" height="40" viewBox="0 0 32 32" fill="none"><ellipse cx="16" cy="16" rx="13" ry="5.5" transform="rotate(-25 16 16)" stroke="#F5C518" stroke-width="1.8"/><ellipse cx="16" cy="16" rx="8" ry="3" transform="rotate(-25 16 16)" stroke="#c9d2ea" stroke-width="1.4" opacity=".8"/><circle cx="16" cy="16" r="3" fill="#fff"/></svg></span><b>Oi! Eu sou a Lactea.</b><p>Conheço o clube, as planilhas do Campori e o manual das provas, e posso pesquisar no Google (com o Desbrava7 para especialidades e classes). Pergunte o que precisar.</p><div class="lx-sug">${LX_SUG.map(s => `<button type="button">${esc(s)}</button>`).join("")}</div></div>`;
+    B.innerHTML = `<div class="lx-hello"><span class="lx-logo" style="margin:0 auto;width:64px;height:64px;border-radius:20px"><svg width="40" height="40" viewBox="0 0 32 32" fill="none"><ellipse cx="16" cy="16" rx="13" ry="5.5" transform="rotate(-25 16 16)" stroke="#F5C518" stroke-width="1.8"/><ellipse cx="16" cy="16" rx="8" ry="3" transform="rotate(-25 16 16)" stroke="#c9d2ea" stroke-width="1.4" opacity=".8"/><circle cx="16" cy="16" r="3" fill="#fff"/></svg></span><b>${ehSabado() ? "Feliz Sábado! Eu sou a Lactea." : "Oi! Eu sou a Lactea."}</b><p>Conheço o clube, as planilhas do Campori e o manual das provas, e posso pesquisar no Google (com o Desbrava7 para especialidades e classes). Pergunte o que precisar.</p><div class="lx-sug">${LX_SUG.map(s => `<button type="button">${esc(s)}</button>`).join("")}</div></div>`;
     return;
   }
   B.innerHTML = lxMsgs.map(m => `<div class="msg ${m.role === "user" ? "u" : "a"}${m.err ? " err" : ""}">${m.role === "user" ? esc(m.texto).replace(/\n/g, "<br>") : lxMd(m.texto) + lxSrc(m.fontes)}</div>`).join("") + (pending ? '<div class="msg a"><span class="dots" aria-label="Lactea está pensando"><i></i><i></i><i></i></span></div>' : "");
