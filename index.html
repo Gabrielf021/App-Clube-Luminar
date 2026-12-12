@@ -525,9 +525,12 @@ fieldset.f{border:0;margin:0 0 14px;padding:0}
 .sw input:checked+span::after{left:25px}
 .sw input:focus-visible+span{outline:3px solid var(--gold);outline-offset:2px}
 .tipos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.tipos label{display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);border-radius:12px;padding:8px 10px;font:600 13px Inter,sans-serif;cursor:pointer;min-height:42px}
-.tipos input{accent-color:#0B1638}
-.tipos i{width:14px;height:14px;border-radius:50%;flex:none}
+.tipos label{position:relative;display:flex;align-items:center;gap:10px;border:2px solid var(--line);border-radius:14px;padding:10px 12px;font:700 14px Inter,sans-serif;cursor:pointer;min-height:50px;background:var(--paper);color:var(--ink);transition:background .15s,border-color .15s}
+.f .tipos input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0;margin:0;border:0;pointer-events:none}
+.tipos i{width:18px;height:18px;border-radius:50%;flex:none;border:2px solid rgba(255,255,255,.9);box-shadow:0 0 0 1px rgba(0,0,0,.15)}
+.tipos label:has(input:checked){background:#0B1638;border-color:#F5C518;color:#fff;box-shadow:0 0 0 2px #F5C518}
+.tipos label:has(input:checked)::after{content:"✓";margin-left:auto;font:900 16px Inter,sans-serif;color:#F5C518}
+.tipos label:has(input:focus-visible){outline:3px solid #F5C518;outline-offset:2px}
 </style>
 <section id="v-mapa" class="view" hidden>
   <div id="map" role="application" aria-label="Mapa do Parque do Peão"></div>
