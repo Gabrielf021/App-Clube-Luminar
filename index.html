@@ -497,28 +497,30 @@ fieldset.f{border:0;margin:0 0 14px;padding:0}
 .mp-nav a,.mp-nav button{flex:none}
 #lList .pend{opacity:.6}
 body.navegando .top,body.navegando .nav,body.navegando #lxFab,body.navegando #mpNav,body.navegando .mp-btns,body.navegando .mp-top{display:none!important}
-body.navegando #v-mapa{top:0!important;bottom:0!important}
-body.navegando .leaflet-bottom{bottom:calc(var(--safe-b) + 92px)}
+body.navegando #v-mapa{top:0!important;bottom:auto!important;height:100vh;height:100lvh}
+body.navegando .leaflet-bottom{bottom:calc(var(--safe-b) + 86px)}
 body.navegando .toast{bottom:calc(var(--safe-b) + 120px)}
 .nv{position:absolute;inset:0;z-index:600;pointer-events:none}
 .nv>*{pointer-events:auto}
-.nv-top{position:absolute;left:10px;right:10px;top:calc(var(--safe-t) + 10px);background:#0b6e5f;color:#fff;border-radius:18px;padding:14px 16px;display:flex;align-items:center;gap:14px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
-.nv-ic{width:52px;height:52px;flex:none;display:grid;place-items:center}
-.nv-ic svg{width:48px;height:48px}
+.nv-top{position:absolute;left:10px;right:10px;top:calc(var(--safe-t) + 10px);background:linear-gradient(135deg,#0B1638,#1b2b66);color:#fff;border:2px solid #F5C518;border-radius:20px;padding:12px 14px;display:flex;align-items:center;gap:14px;box-shadow:0 10px 28px rgba(0,0,0,.45)}
+.nv-ic{width:56px;height:56px;flex:none;display:grid;place-items:center;background:#F5C518;border-radius:16px}
+.nv-ic svg{width:40px;height:40px}
 .nv-tx{min-width:0;flex:1}
-.nv-tx small{display:block;font:600 16px/1.2 Inter,sans-serif;opacity:.92}
-.nv-tx b{display:block;font:700 26px/1.15 Inter,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.nv-side{position:absolute;right:12px;bottom:calc(var(--safe-b) + 128px);display:flex;flex-direction:column;gap:12px}
-.nv-b{width:56px;height:56px;border-radius:50%;border:0;background:#fff;color:#202124;display:grid;place-items:center;box-shadow:0 3px 10px rgba(0,0,0,.3);cursor:pointer}
-.nv-b[aria-pressed="false"]{color:#d93025}
-.nv-centro{position:absolute;left:14px;bottom:calc(var(--safe-b) + 128px);display:flex;align-items:center;gap:8px;background:#fff;color:#0b6e5f;border:0;border-radius:99px;padding:0 20px;min-height:52px;font:700 17px Inter,sans-serif;box-shadow:0 3px 10px rgba(0,0,0,.3);cursor:pointer}
-.nv-bot{position:absolute;left:0;right:0;bottom:0;background:#fff;color:#202124;border-radius:22px 22px 0 0;padding:16px 18px calc(var(--safe-b) + 16px);display:flex;align-items:center;gap:12px;box-shadow:0 -4px 18px rgba(0,0,0,.25)}
-.nv-eta{flex:1;text-align:center}
-.nv-eta b{display:block;font:700 30px/1.1 Inter,sans-serif;color:#188038}
-.nv-eta span{font:500 17px Inter,sans-serif;color:#5f6368}
-.nv-sair{background:#d93025;color:#fff;border:0;border-radius:99px;min-height:56px;padding:0 28px;font:700 19px Inter,sans-serif;cursor:pointer}
-.me-nav{width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 2px 8px rgba(0,0,0,.35);display:grid;place-items:center}
-.me-nav svg{width:30px;height:30px;transition:transform .25s}
+.nv-tx small{display:block;font:600 15px/1.25 Inter,sans-serif;color:#F5C518}
+.nv-tx b{display:block;font:800 25px/1.15 Montserrat,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nv-side{position:absolute;right:12px;bottom:calc(var(--safe-b) + 132px);display:flex;flex-direction:column;gap:12px}
+.nv-b{width:54px;height:54px;border-radius:16px;border:2px solid rgba(245,197,24,.75);background:#0B1638;color:#F5C518;display:grid;place-items:center;box-shadow:0 6px 16px rgba(0,0,0,.4);cursor:pointer}
+.nv-b[aria-pressed="false"]{color:#ff8a80;border-color:rgba(255,138,128,.6)}
+.nv-centro{position:absolute;left:14px;bottom:calc(var(--safe-b) + 132px);display:flex;align-items:center;gap:8px;background:#0B1638;color:#fff;border:2px solid #F5C518;border-radius:16px;padding:0 18px;min-height:52px;font:800 15px Montserrat,sans-serif;box-shadow:0 6px 16px rgba(0,0,0,.4);cursor:pointer}
+.nv-bot{position:absolute;left:0;right:0;bottom:0;background:#0B1638;color:#fff;border-top:2px solid #F5C518;border-radius:24px 24px 0 0;padding:14px 16px calc(var(--safe-b) + 16px);display:flex;align-items:center;gap:12px;box-shadow:0 -6px 20px rgba(0,0,0,.35)}
+.nv-logo{width:46px;height:46px;border-radius:12px;border:2px solid #F5C518;object-fit:cover;flex:none}
+.nv-eta{flex:1;min-width:0}
+.nv-eta small{display:block;font:600 12px Inter,sans-serif;color:#c9d2ea;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nv-eta b{display:block;font:900 28px/1.1 Montserrat,sans-serif;color:#F5C518}
+.nv-eta span{font:600 14px Inter,sans-serif;color:#c9d2ea}
+.nv-sair{background:#b3261e;color:#fff;border:0;border-radius:14px;min-height:52px;padding:0 22px;font:800 16px Montserrat,sans-serif;cursor:pointer}
+.me-nav{width:48px;height:48px;border-radius:50%;background:#0B1638;border:3px solid #F5C518;box-shadow:0 3px 10px rgba(0,0,0,.45);display:grid;place-items:center}
+.me-nav svg{width:28px;height:28px;transition:transform .25s}
 .mp-nav .ver{color:#F5C518;background:transparent;font:700 12px Inter,sans-serif;border:1px solid rgba(245,197,24,.5);border-radius:10px;padding:8px;min-height:36px;cursor:pointer}
 .mp-nav small{display:block;font:600 12px Inter,sans-serif;color:#F5C518;margin-top:2px}
 .mp-nav .x{width:36px;height:36px;border-radius:10px;border:0;background:rgba(255,255,255,.1);color:#fff;font-size:20px;cursor:pointer}
@@ -580,9 +582,10 @@ body.navegando .toast{bottom:calc(var(--safe-b) + 120px)}
       <button type="button" class="nv-b" id="nvSom" aria-label="Desligar a voz" aria-pressed="true"></button>
       <button type="button" class="nv-b" id="nvVisao" aria-label="Ver a rota inteira"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg></button>
     </div>
-    <button type="button" class="nv-centro" id="nvCentro" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="#0b6e5f"><path d="M12 2l7 19-7-4-7 4z"/></svg>Centralizar</button>
+    <button type="button" class="nv-centro" id="nvCentro" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="#F5C518"><path d="M12 2l7 19-7-4-7 4z"/></svg>Centralizar</button>
     <div class="nv-bot">
-      <div class="nv-eta"><b id="nvMin">–</b><span id="nvKm">–</span></div>
+      <img src="logo.jpg" alt="" class="nv-logo">
+      <div class="nv-eta"><small id="nvPara"></small><b id="nvMin">–</b><span id="nvKm">–</span></div>
       <button type="button" class="nv-sair" id="nvSair">Sair</button>
     </div>
   </div>
