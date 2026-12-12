@@ -1202,13 +1202,68 @@ function renderCozinha(){
   if (!czDia || !dias.includes(czDia)) czDia = dias.find(d => d >= today()) || dias[0] || "";
   $("czDias").innerHTML = dias.map(d => { const x = toDate(d); return `<button data-cd="${d}" aria-pressed="${d === czDia}">${WD[x.getDay()]} ${x.getDate()}${d === today() ? " · hoje" : ""}</button>`; }).join("");
   const lista = rf.filter(x => !dias.length || x.data === czDia);
-  $("czList").innerHTML = lista.map(x => `<li><div class="mh"><b>${esc(x.refeicao || "Refeição")}</b><span>${esc(x.hora ? x.hora.replace(":", "h") : "")}</span></div><p class="${x.cardapio ? "" : "tbd"}">${x.cardapio ? esc(x.cardapio) : "Cardápio a definir"}</p>${x.equipe ? `<small>Equipe: ${esc(x.equipe)}</small>` : ""}</li>`).join("")
+  const ed = podeCozinha(); $("czAdd").hidden = !ed; $("czRAdd").hidden = !ed; if (ed) $("czRCard").hidden = false;
+  $("czList").innerHTML = lista.map(x => `<li${ed ? ` class="ed" data-cz="${x.row}" role="button" tabindex="0"` : ""}><div class="mh"><b>${esc(x.refeicao || "Refeição")}</b><span>${esc(x.hora ? x.hora.replace(":", "h") : "")}</span></div><p class="${x.cardapio ? "" : "tbd"}">${x.cardapio ? esc(x.cardapio) : "Cardápio a definir"}</p>${x.equipe ? `<small>Equipe: ${esc(x.equipe)}</small>` : ""}</li>`).join("")
     || '<li><p class="tbd">Nenhuma refeição na aba App Cozinha ainda.</p></li>';
   const rsv = rs.filter(x => x.qtd);
-  $("czRCard").hidden = !rs.length;
-  $("czRes").innerHTML = rs.map(x => `<li><span>${esc(x.tipo)}</span><b>${esc(x.qtd || "–")}</b></li>`).join("");
+  $("czRCard").hidden = !rs.length && !podeCozinha();
+  $("czRes").innerHTML = rs.map(x => `<li${ed ? ` class="ed" data-cr="${x.row}" role="button" tabindex="0"` : ""}><span>${esc(x.tipo)}</span><b>${esc(x.qtd || "–")}</b></li>`).join("");
 }
 $("czDias").addEventListener("click", e => { const b = e.target.closest("[data-cd]"); if (b) { czDia = b.dataset.cd; renderCozinha(); } });
+// editar cardápio e restrições (direção e equipe de apoio)
+const podeCozinha = () => ehDirecao() || perfil() === "Apoio";
+let czEd = null, crEd = null;
+function abrirCz(x){
+  czEd = x || null;
+  $("czTitle").textContent = x ? "Editar refeição" : "Nova refeição";
+  $("czDia").value = x ? x.data : (czDia || "2027-01-12"); $("czHora").value = x ? x.hora : "";
+  const sel = $("czRef"), v = x ? x.refeicao : "Almoço";
+  if (![...sel.options].some(o => o.value === v)) sel.insertAdjacentHTML("beforeend", `<option>${esc(v)}</option>`);
+  sel.value = v; $("czCard").value = x ? x.cardapio : ""; $("czEq").value = x ? x.equipe : "";
+  const d = $("czDel"); d.hidden = !x; d.dataset.armed = ""; d.textContent = "Excluir refeição";
+  $("czSheetBg").hidden = false; document.body.style.overflow = "hidden"; setTimeout(() => $(x ? "czCard" : "czDia").focus(), 60);
+}
+function fecharCz(){ $("czSheetBg").hidden = true; document.body.style.overflow = ""; }
+function abrirCr(x){
+  crEd = x || null; $("crTipo").value = x ? x.tipo : ""; $("crQtd").value = x ? (parseInt(x.qtd, 10) || "") : "";
+  const d = $("crDel"); d.hidden = !x; d.dataset.armed = ""; d.textContent = "Excluir restrição";
+  $("crSheetBg").hidden = false; document.body.style.overflow = "hidden"; setTimeout(() => $(x ? "crQtd" : "crTipo").focus(), 60);
+}
+function fecharCr(){ $("crSheetBg").hidden = true; document.body.style.overflow = ""; }
+async function gravarCz(dados, msg){
+  toast("Salvando na planilha…");
+  try { const j = await api("refeicao", dados, true); czDados = j; cacheGravar("cozinha", Object.assign({ ok: true }, j)); renderCozinha(); toast(msg); }
+  catch (err) { toast(`Não salvou: ${err.message}`, true); }
+}
+$("czAdd").addEventListener("click", () => abrirCz(null));
+$("czRAdd").addEventListener("click", () => abrirCr(null));
+$("czList").addEventListener("click", e => { const li = e.target.closest("[data-cz]"); if (li) abrirCz((czDados.refeicoes || []).find(x => x.row === +li.dataset.cz)); });
+$("czList").addEventListener("keydown", e => { const li = e.target.closest("[data-cz]"); if (li && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); li.click(); } });
+$("czRes").addEventListener("click", e => { const li = e.target.closest("[data-cr]"); if (li) abrirCr((czDados.restricoes || []).find(x => x.row === +li.dataset.cr)); });
+$("czX").addEventListener("click", fecharCz); $("crX").addEventListener("click", fecharCr);
+$("czSheetBg").addEventListener("click", e => { if (e.target === $("czSheetBg")) fecharCz(); });
+$("crSheetBg").addEventListener("click", e => { if (e.target === $("crSheetBg")) fecharCr(); });
+$("czForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const dados = { tipoItem: "refeicao", row: czEd ? czEd.row : "", data: $("czDia").value, hora: $("czHora").value, refeicao: $("czRef").value, cardapio: $("czCard").value.trim(), equipe: $("czEq").value.trim() };
+  if (!dados.data) { toast("Escolha o dia.", true); return; }
+  if (dados.data) czDia = dados.data;
+  fecharCz(); gravarCz(dados, `${dados.refeicao} salvo.`);
+});
+$("czDel").addEventListener("click", () => {
+  const d = $("czDel"); if (!d.dataset.armed) { d.dataset.armed = "1"; d.textContent = "Toque de novo para excluir"; return; }
+  const row = czEd.row; fecharCz(); gravarCz({ tipoItem: "refeicao", row, excluir: true }, "Refeição excluída.");
+});
+$("crForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const dados = { tipoItem: "restricao", row: crEd ? crEd.row : "", tipo: $("crTipo").value.trim(), qtd: $("crQtd").value };
+  if (!dados.tipo) { toast("Escreva o tipo de restrição.", true); return; }
+  fecharCr(); gravarCz(dados, "Restrição salva.");
+});
+$("crDel").addEventListener("click", () => {
+  const d = $("crDel"); if (!d.dataset.armed) { d.dataset.armed = "1"; d.textContent = "Toque de novo para excluir"; return; }
+  const row = crEd.row; fecharCr(); gravarCz({ tipoItem: "restricao", row, excluir: true }, "Restrição excluída.");
+});
 
 /* ---------- O QUE LEVAR ---------- */
 let ckItens = [];

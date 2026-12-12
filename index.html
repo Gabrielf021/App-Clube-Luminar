@@ -608,6 +608,37 @@ body.navegando .toast{bottom:calc(var(--safe-b) + 120px)}
   </form>
 </div>
 
+<div class="sheet-bg" id="czSheetBg" hidden>
+  <form class="sheet" id="czForm" role="dialog" aria-modal="true" aria-labelledby="czTitle" novalidate>
+    <div class="grab"></div>
+    <h3 id="czTitle">Nova refeição</h3>
+    <div class="row2">
+      <div class="f"><label for="czDia">Dia</label><input id="czDia" type="date" min="2027-01-01" max="2027-01-31"></div>
+      <div class="f"><label for="czHora">Horário</label><input id="czHora" type="time"></div>
+    </div>
+    <div class="f"><label for="czRef">Refeição</label><select id="czRef"><option>Café da manhã</option><option>Almoço</option><option>Lanche</option><option>Jantar</option><option>Ceia</option></select></div>
+    <div class="f"><label for="czCard">Cardápio</label><textarea id="czCard" rows="3" maxlength="600" placeholder="Ex.: Arroz, feijão, strogonoff de frango, salada e suco"></textarea></div>
+    <div class="f"><label for="czEq">Equipe <span class="muted" style="font-weight:500">(opcional)</span></label><input id="czEq" autocomplete="off" maxlength="200" placeholder="Ex.: Irmã Lúcia, Bianca e Natan"></div>
+    <button class="btn" id="czGo" type="submit">Salvar</button>
+    <button class="linkb" id="czDel" type="button" style="width:100%;margin-top:6px;color:var(--no)" hidden>Excluir refeição</button>
+    <button class="linkb muted" id="czX" type="button" style="width:100%;margin-top:2px">Cancelar</button>
+  </form>
+</div>
+<div class="sheet-bg" id="crSheetBg" hidden>
+  <form class="sheet" id="crForm" role="dialog" aria-modal="true" aria-labelledby="crTitle" novalidate>
+    <div class="grab"></div>
+    <h3 id="crTitle">Restrição alimentar</h3>
+    <p class="sub">Só o tipo e quantas pessoas. Não coloque nomes.</p>
+    <div class="row2">
+      <div class="f"><label for="crTipo">Tipo</label><input id="crTipo" list="crTipos" autocomplete="off" maxlength="60" placeholder="Ex.: Sem lactose"><datalist id="crTipos"><option value="Sem lactose"><option value="Sem glúten"><option value="Vegetariano"><option value="Diabético"><option value="Alergia a amendoim"></datalist></div>
+      <div class="f"><label for="crQtd">Pessoas</label><input id="crQtd" type="number" inputmode="numeric" min="0" max="99"></div>
+    </div>
+    <button class="btn" id="crGo" type="submit">Salvar</button>
+    <button class="linkb" id="crDel" type="button" style="width:100%;margin-top:6px;color:var(--no)" hidden>Excluir restrição</button>
+    <button class="linkb muted" id="crX" type="button" style="width:100%;margin-top:2px">Cancelar</button>
+  </form>
+</div>
+
 <div class="sheet-bg" id="pplSheetBg" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pplTitle">
     <div class="grab"></div>
@@ -851,6 +882,9 @@ body.navegando .toast{bottom:calc(var(--safe-b) + 120px)}
 .meals p{margin:6px 0 0;font-size:15px}
 .meals p.tbd{color:var(--muted);font-style:italic}
 .meals small{display:block;margin-top:6px;font-size:12px;color:var(--muted)}
+.meals li.ed{cursor:pointer;position:relative}
+.meals li.ed::after{content:"Editar ›";position:absolute;right:14px;bottom:12px;font:700 12px Inter,sans-serif;color:var(--muted)}
+#czRes li.ed{cursor:pointer}
 .mk-s{width:34px;height:34px;border-radius:10px;color:#fff;display:grid;place-items:center;font:800 11px Inter,sans-serif;flex:none}
 .avs{list-style:none;margin:0;padding:0}
 .av-it .av-h{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
@@ -896,8 +930,9 @@ body.navegando .toast{bottom:calc(var(--safe-b) + 120px)}
 <section id="v-cozinha" class="view" hidden>
   <div class="card"><div class="un-kpi" style="margin:0"><div><b id="czP">–</b><span>pessoas inscritas</span></div><div><b id="czR">–</b><span>com restrição</span></div><div><b id="czD">–</b><span>refeições no plano</span></div></div></div>
   <div class="filters" id="czDias" role="group" aria-label="Dia"></div>
+  <button class="addp" type="button" id="czAdd" hidden>+ Adicionar refeição</button>
   <ul class="meals" id="czList"><li><div class="skel"></div></li></ul>
-  <div class="card" id="czRCard" hidden><h2>Restrições alimentares</h2><ul class="doors" id="czRes"></ul><p class="note">Só o tipo e a quantidade, sem nomes nem detalhes de saúde.</p></div>
+  <div class="card" id="czRCard" hidden><h2>Restrições alimentares</h2><ul class="doors" id="czRes"></ul><button class="linkb" type="button" id="czRAdd" hidden style="margin-top:8px">+ Adicionar restrição</button><p class="note">Só o tipo e a quantidade, sem nomes nem detalhes de saúde.</p></div>
   <p class="empty">Cardápio, horários e equipe vêm da aba App Cozinha.</p>
 </section>
 
