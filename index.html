@@ -706,7 +706,15 @@ const brl = n => n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 let PIN = store.get("luminar_pin") || "";
 
 class ApiError extends Error { constructor(m, code){ super(m); this.code = code; } }
+/* cache local: cada aba aparece na hora com os últimos dados e depois se atualiza */
+const CACHE_ACOES = ["inicio", "pagamentos", "painel", "camisetas", "barracas", "provas", "membros"];
+let modoCache = false, avisouOffline = false;
+const cacheLer = a => { try { const v = localStorage.getItem("luminar_c_" + a); return v ? JSON.parse(v) : null; } catch (e) { return null; } };
+const cacheGravar = (a, j) => { try { localStorage.setItem("luminar_c_" + a, JSON.stringify(j)); } catch (e) {} };
+const cacheLimpar = () => { try { Object.keys(localStorage).filter(k => k.indexOf("luminar_c_") === 0).forEach(k => localStorage.removeItem(k)); } catch (e) {} };
 async function api(action, data, post){
+  const cacheavel = !post && !data && CACHE_ACOES.includes(action);
+  if (cacheavel && modoCache) { const c = cacheLer(action); if (c) return c; }
   if (!API || API.indexOf("http") !== 0) throw new ApiError("O app ainda não foi ligado ao Apps Script. Edite o arquivo config.js.", "config");
   let res;
   try {
@@ -719,6 +727,7 @@ async function api(action, data, post){
   let j; try { j = await res.json(); } catch (e) { throw new ApiError("Resposta inesperada do Apps Script. Confira a implantação.", "bad"); }
   if (!j.ok) { if (j.code === "pin") showGate("PIN incorreto ou alterado. Digite de novo."); throw new ApiError(j.error || "Erro.", j.code); }
   if (post) Object.keys(loaded).forEach(k => { if (k !== view) delete loaded[k]; });
+  if (cacheavel) cacheGravar(action, j);
   return j;
 }
 
@@ -740,7 +749,7 @@ $("gateForm").addEventListener("submit", async e => {
   catch (err) { PIN = ""; $("gateMsg").textContent = err.message; }
   finally { b.disabled = false; b.textContent = "Entrar"; }
 });
-$("logout").addEventListener("click", () => { store.del("luminar_pin"); store.del("luminar_lactea"); lxMsgs = []; PIN = ""; showGate("Digite o PIN para entrar de novo."); });
+$("logout").addEventListener("click", () => { store.del("luminar_pin"); store.del("luminar_lactea"); cacheLimpar(); lxMsgs = []; PIN = ""; showGate("Digite o PIN para entrar de novo."); });
 
 /* ---------- navegação ---------- */
 const TITLES = { inicio:"Início", lancar:"Pagamentos", painel:"Painel do Campori", camisetas:"Camisetas", barracas:"Barracas", crachas:"Crachás", provas:"Provas DSA" };
@@ -754,22 +763,40 @@ function go(v){
   $("title").textContent = TITLES[v];
   window.scrollTo(0, 0);
   if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v);
-  if (!loaded[v]) refresh();
+  refresh();
 }
 document.querySelectorAll(".nav button").forEach(b => b.addEventListener("click", () => go(b.dataset.v)));
+const VIEW_ACAO = { inicio: "inicio", lancar: "pagamentos", painel: "painel", camisetas: "camisetas", barracas: "barracas", provas: "provas", crachas: "membros" };
+function carregarView(v){
+  if (v === "inicio") return loadInicio();
+  if (v === "lancar") return loadLanc();
+  if (v === "barracas") return loadBarr();
+  if (v === "provas") return loadProvas();
+  if (v === "crachas") return loadCrachas();
+  if (v === "painel") return loadPainel();
+  if (v === "camisetas") return loadCam();
+}
+async function comCache(v){ modoCache = true; try { await carregarView(v); } finally { modoCache = false; } }
+let refreshSeq = 0;
 async function refresh(){
+  const v = view, acao = VIEW_ACAO[v], seq = ++refreshSeq;
   const r = $("refresh"); r.classList.add("spin");
+  const salvo = acao ? cacheLer(acao) : null;
   try {
-    if (view === "inicio") await loadInicio();
-    else if (view === "lancar") await loadLanc();
-    else if (view === "barracas") await loadBarr();
-    else if (view === "provas") await loadProvas();
-    else if (view === "crachas") await loadCrachas();
-    else if (view === "painel") await loadPainel();
-    else if (view === "camisetas") await loadCam();
-    loaded[view] = true;
-  } catch (err) { if (err.code !== "pin") toast(err.message, true); }
-  finally { r.classList.remove("spin"); }
+    if (salvo) { try { await comCache(v); loaded[v] = true; } catch (e) {} }   // 1) mostra na hora o que já estava salvo
+    if (!acao) { await carregarView(v); loaded[v] = true; return; }
+    const novo = await api(acao);                                             // 2) busca a versão nova
+    avisouOffline = false;
+    if (!salvo || JSON.stringify(novo) !== JSON.stringify(salvo)) {            // 3) redesenha só se mudou
+      if (seq === refreshSeq && view === v) await comCache(v);
+    }
+    loaded[v] = true;
+  } catch (err) {
+    if (err.code === "pin") return;
+    if (salvo && err.code === "net") { if (!avisouOffline) { toast("Sem internet: mostrando os últimos dados salvos."); avisouOffline = true; } }
+    else toast(err.message, true);
+  }
+  finally { if (seq === refreshSeq) r.classList.remove("spin"); }
 }
 $("refresh").addEventListener("click", refresh);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && PIN) { Object.keys(loaded).forEach(k => delete loaded[k]); refresh(); } });
