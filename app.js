@@ -715,6 +715,9 @@ async function garantirMapa(){
   posTopo();
   mapa = L.map("map", { zoomControl: false, attributionControl: true, rotate: true, rotateControl: false, touchRotate: false, shiftKeyRotate: false, pitchDrag: false, pitchMaxDistance: 2 }).setView(PARQUE, 16);
   mapa.on("dragstart", () => { if (navegando) { navSeguir = false; $("nvCentro").hidden = false; } });
+  const mc = mapa.getContainer();
+  mc.addEventListener("touchstart", e => { toques = e.touches.length; }, { passive: true });
+  ["touchend", "touchcancel"].forEach(ev => mc.addEventListener(ev, e => { toques = e.touches.length; if (!toques) navGlide = performance.now() + 600; }, { passive: true }));
   camadas.sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 20, maxNativeZoom: 19, attribution: "Imagens © Esri" });
   camadas.rua = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 20, maxNativeZoom: 19, attribution: "© OpenStreetMap" });
   camadas.sat.addTo(mapa);
@@ -736,8 +739,12 @@ function popupPessoa(p){
   const d = minhaPos ? ` · ${fmtD(distM(minhaPos, [p.lat, p.lng]))} de você` : "";
   return `<div class="pp"><b>${esc(tc(p.nome))}</b><small>Atualizado ${ha(Math.round((Date.now() - p.t) / 1000))}${d}</small><div class="acts"><button type="button" class="go" data-ir-pessoa="${esc(p.id)}">Ir até a pessoa</button></div></div>`;
 }
+let assDesenho = "";
 function desenhar(){
   if (!mapa) return;
+  const meu0 = (eu() || {}).id, ass = JSON.stringify([pontos, pessoas.filter(p => p.id !== meu0).map(p => [p.id, p.lat, p.lng, Date.now() - p.t > 3 * 60 * 1000, Date.now() - p.t < 10 * 60 * 1000])]);
+  if (ass === assDesenho) { atualizarNav(); if (!$("pplSheetBg").hidden) desenharPessoas(); return; }
+  assDesenho = ass;
   grpPontos.clearLayers(); grpPessoas.clearLayers();
   pontos.forEach(p => L.marker([p.lat, p.lng], { icon: iconePonto(p.tipo), title: p.nome, keyboard: true }).bindPopup(() => popupPonto(p)).addTo(grpPontos));
   const meu = (eu() || {}).id;
@@ -770,20 +777,21 @@ function agendarPoll(){
 }
 function iniciarGPS(){
   if (watchId !== null || !navigator.geolocation) return;
-  watchId = navigator.geolocation.watchPosition(onPos, err => { if (err.code === 1) toast("Permita o acesso à localização para ver onde você está no mapa.", true); }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+  watchId = navigator.geolocation.watchPosition(onPos, err => { if (err.code === 1) toast("Permita o acesso à localização para ver onde você está no mapa.", true); }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
 }
 function pararGPS(){ if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; } }
 function onPos(pos){
   const ant = minhaPos;
-  minhaPos = [pos.coords.latitude, pos.coords.longitude];
+  minhaPos = [pos.coords.latitude, pos.coords.longitude]; window.__posGPS = minhaPos;
   if (pos.coords.heading != null && !isNaN(pos.coords.heading) && (pos.coords.speed || 0) > 0.6) rumoGPS = pos.coords.heading;
   else if (ant && distM(ant, minhaPos) > 4) rumoGPS = rumo(ant, minhaPos);
   const acc = pos.coords.accuracy || 0;
   if (mapa) {
     if (!meMk) { meMk = L.marker(minhaPos, { icon: L.divIcon({ className: "", html: '<div class="me"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }), zIndexOffset: 1000, interactive: false }).addTo(mapa); meCirc = L.circle(minhaPos, { radius: acc, color: "#1c7ed6", weight: 1, fillOpacity: .1, interactive: false }).addTo(mapa); }
-    else { meMk.setLatLng(minhaPos); meCirc.setLatLng(minhaPos).setRadius(acc); }
+    else meCirc.setRadius(acc);
   }
   atualizarNav();
+  novoFix();
   enviarLoc(false, acc);
 }
 async function enviarLoc(forcar, acc){
@@ -807,7 +815,7 @@ function alvoPos(){
   const p = pessoas.find(x => x.id === alvo.id); return p ? { nome: tc(p.nome), pos: [p.lat, p.lng], t: p.t } : null;
 }
 // rota a pé dentro do app (OpenStreetMap / FOSSGIS); sem rota, cai para a linha reta
-let rota = null, rotaBusca = 0, rotaLayers = [], rotaAjustada = false;
+let rota = null, rotaBusca = 0, rotaAjustada = false;
 const ROTA_URL = "https://routing.openstreetmap.de/routed-foot/route/v1/foot/";
 const MOD = { left: "vire à esquerda", right: "vire à direita", "slight left": "siga levemente à esquerda", "slight right": "siga levemente à direita", "sharp left": "vire bem à esquerda", "sharp right": "vire bem à direita", straight: "siga em frente", uturn: "faça o retorno" };
 function instrucao(st){
@@ -829,15 +837,16 @@ async function buscarRota(t){
     const c = r.geometry.coordinates.map(x => [x[1], x[0]]);
     const ix = p => { let k = 0, best = Infinity; c.forEach((q, i) => { const d = distM(p, q); if (d < best) { best = d; k = i; } }); return k; };
     const steps = r.legs[0].steps.filter(x => x.maneuver.type !== "depart").map(x => ({ tipo: x.maneuver.type, mod: x.maneuver.modifier, nome: x.name, idx: ix([x.maneuver.location[1], x.maneuver.location[0]]) }));
-    rota = { c, steps, dest: t.pos.slice(), alvo: alvo && (alvo.tipo + alvo.id) };
-    if (mapa && !rotaAjustada) { rotaAjustada = true; mapa.fitBounds(c.concat([minhaPos, t.pos]), { padding: [60, 60], maxZoom: 18 }); }
+    rota = { c, steps, dest: t.pos.slice(), alvo: alvo && (alvo.tipo + alvo.id) }; rotaTrimPos = null;
+    if (mapa && !rotaAjustada && !navegando) { rotaAjustada = true; mapa.fitBounds(c.concat([minhaPos, t.pos]), { padding: [60, 60], maxZoom: 18 }); }
     atualizarNav();
   } catch (e) { /* sem internet ou sem caminho: fica a linha reta */ }
   finally { clearTimeout(to); }
 }
 // trecho do caminho onde a pessoa está agora (projeção no segmento mais próximo)
 let rotaRumo = null;
-function noCaminho(c){
+function noCaminho(c, P){
+  const minhaPos = P || window.__posGPS;
   const la0 = minhaPos[0] * Math.PI / 180, kx = 111320 * Math.cos(la0), ky = 110540;
   let best = { i: 0, pt: c[0], d: Infinity };
   for (let i = 0; i < c.length - 1; i++) {
@@ -850,26 +859,37 @@ function noCaminho(c){
   if (c.length < 2) best = { i: 0, d: 0, pt: c[0] };
   return best;
 }
-function limparRota(){ rotaLayers.forEach(l => mapa && mapa.removeLayer(l)); rotaLayers = []; if (linha && mapa) { mapa.removeLayer(linha); linha = null; } }
+let rotaCasa = null, rotaLin = null, rotaFim = null, rotaTrimPos = null;
+function tirarRotaLinhas(){ [rotaCasa, rotaLin, rotaFim].forEach(l => l && mapa && mapa.removeLayer(l)); rotaCasa = rotaLin = rotaFim = null; rotaTrimPos = null; }
+function limparRota(){ tirarRotaLinhas(); if (linha && mapa) { mapa.removeLayer(linha); linha = null; } }
+function linhaRota(pts){
+  const w = navegando ? [12, 7] : [9, 5];
+  if (!rotaCasa) {
+    rotaCasa = L.polyline(pts, { color: "#0B1638", weight: w[0], opacity: .55, lineCap: "round", lineJoin: "round", interactive: false }).addTo(mapa);
+    rotaLin = L.polyline(pts, { color: "#F5C518", weight: w[1], lineCap: "round", lineJoin: "round", interactive: false }).addTo(mapa);
+  } else {
+    rotaCasa.setLatLngs(pts); rotaLin.setLatLngs(pts);
+    if (rotaCasa.options.weight !== w[0]) { rotaCasa.setStyle({ weight: w[0] }); rotaLin.setStyle({ weight: w[1] }); }
+  }
+}
 function seguir(a){
   alvo = a; rota = null; rotaAjustada = false; rotaBusca = 0; iniciarGPS(); atualizarNav();
   const t = alvoPos(); if (t && mapa) { const pts = minhaPos ? [minhaPos, t.pos] : [t.pos]; if (pts.length > 1) mapa.fitBounds(pts, { padding: [70, 70], maxZoom: 18 }); else mapa.setView(t.pos, 18); }
 }
 function atualizarNav(){
   const t = alvoPos();
-  limparRota();
-  if (!alvo) { $("mpNav").hidden = true; rota = null; return; }
-  if (!t) { $("mpNav").hidden = false; $("mpNavN").textContent = alvo.tipo === "pessoa" ? "A pessoa parou de compartilhar" : "Ponto removido"; $("mpNavD").textContent = "Toque em × para fechar"; $("mpNavR").textContent = ""; return; }
+  if (!alvo) { limparRota(); $("mpNav").hidden = true; rota = null; return; }
+  if (!t) { limparRota(); $("mpNav").hidden = false; $("mpNavN").textContent = alvo.tipo === "pessoa" ? "A pessoa parou de compartilhar" : "Ponto removido"; $("mpNavD").textContent = "Toque em × para fechar"; $("mpNavR").textContent = ""; return; }
   $("mpNav").hidden = false; $("mpNavN").textContent = t.nome;
-  if (!minhaPos) { $("mpNavD").textContent = "Procurando a sua localização…"; $("mpNavR").textContent = ""; return; }
+  if (!minhaPos) { limparRota(); $("mpNavD").textContent = "Procurando a sua localização…"; $("mpNavR").textContent = ""; return; }
   const reta = distM(minhaPos, t.pos);
-  if (reta < 15) { $("mpNavD").textContent = "Você chegou!"; $("mpNavR").textContent = ""; $("mpArw").style.transform = "rotate(0deg)"; navInfo = { chegou: true, nome: t.nome }; if (navegando) navDesenhar(); return; }
+  if (reta < 15) { limparRota(); $("mpNavD").textContent = "Você chegou!"; $("mpNavR").textContent = ""; $("mpArw").style.transform = "rotate(0deg)"; navInfo = { chegou: true, nome: t.nome }; if (navegando) navDesenhar(); return; }
   const visto = t.t ? ` · posição ${ha(Math.round((Date.now() - t.t) / 1000))}` : "";
   // rota velha? (o destino andou, eu saí do caminho ou mudou o alvo)
   if (rota && (rota.alvo !== alvo.tipo + alvo.id || distM(rota.dest, t.pos) > 25 || noCaminho(rota.c).d > 35)) { if (Date.now() - rotaBusca > 8000) rota = null; }
   if (!rota) buscarRota(t);
   if (rota && mapa) {
-    const c = rota.c, sg = noCaminho(c), k = sg.i + 1, inicio = [minhaPos, sg.pt].concat(c.slice(k));
+    const c = rota.c, sg = noCaminho(c), k = sg.i + 1, base = navegando && posVis ? posVis : (sg.d < 25 ? sg.pt : minhaPos), inicio = (sg.d < 25 || navegando ? [base] : [minhaPos, sg.pt]).concat(c.slice(k));
     let falta = distM(minhaPos, sg.pt) + distM(sg.pt, c[k]); for (let i = k; i < c.length - 1; i++) falta += distM(c[i], c[i + 1]);
     falta += distM(c[c.length - 1], t.pos);
     const prox = rota.steps.find(x => x.idx >= k) || rota.steps[rota.steps.length - 1];
@@ -880,9 +900,11 @@ function atualizarNav(){
     $("mpNavD").textContent = prox ? (ate < 20 ? instrucao(prox).replace(/^./, x => x.toUpperCase()) : `Em ${fmtD(ate)}, ${instrucao(prox)}`) : "Siga a linha amarela";
     $("mpNavR").textContent = `${fmtD(falta)} · ${Math.max(1, Math.round(falta / 75))} min a pé${visto}`;
     navInfo = { prox, ate, falta, k, nome: t.nome };
-    rotaLayers.push(L.polyline(inicio, { color: "#0B1638", weight: navegando ? 12 : 9, opacity: .55, lineCap: "round", interactive: false }).addTo(mapa));
-    rotaLayers.push(L.polyline(inicio, { color: "#F5C518", weight: navegando ? 7 : 5, lineCap: "round", interactive: false }).addTo(mapa));
-    if (distM(c[c.length - 1], t.pos) > 8) rotaLayers.push(L.polyline([c[c.length - 1], t.pos], { color: "#F5C518", weight: 4, dashArray: "6 8", interactive: false }).addTo(mapa));
+    if (linha) { mapa.removeLayer(linha); linha = null; }
+    if (!navegando || !rotaCasa) linhaRota(inicio);
+    else if (rotaCasa.options.weight !== 12) linhaRota(inicio);
+    if (distM(c[c.length - 1], t.pos) > 8) { const fp = [c[c.length - 1], t.pos]; if (rotaFim) rotaFim.setLatLngs(fp); else rotaFim = L.polyline(fp, { color: "#F5C518", weight: 4, dashArray: "6 8", interactive: false }).addTo(mapa); }
+    else if (rotaFim) { mapa.removeLayer(rotaFim); rotaFim = null; }
     if (navegando) navDesenhar();
     return;
   }
@@ -890,7 +912,7 @@ function atualizarNav(){
   $("mpArw").style.transform = `rotate(${r}deg)`;
   $("mpNavD").textContent = `${fmtD(reta)} para o ${DIRS[Math.round(r / 45) % 8]}`;
   $("mpNavR").textContent = (navigator.onLine ? "Calculando o caminho…" : "Sem internet: seguindo em linha reta") + visto;
-  if (mapa) linha = L.polyline([minhaPos, t.pos], { color: "#F5C518", weight: 4, dashArray: "8 8", interactive: false }).addTo(mapa);
+  if (mapa) { tirarRotaLinhas(); if (linha) linha.setLatLngs([posVis || minhaPos, t.pos]); else linha = L.polyline([posVis || minhaPos, t.pos], { color: "#F5C518", weight: 4, dashArray: "8 8", interactive: false }).addTo(mapa); }
   navInfo = { reta, rumo: r, nome: t.nome };
   if (navegando) navDesenhar();
 }
@@ -913,6 +935,7 @@ const abrev = n => String(n || "").replace(/^Rua /, "R. ").replace(/^Avenida /, 
 function acaoCurta(st){ if (!st) return "Siga em frente"; if (st.tipo === "arrive") return "Chegada"; if (st.tipo === "roundabout" || st.tipo === "rotary") return "Entre na rotatória"; return (MOD[st.mod] || "siga em frente").replace(/^./, x => x.toUpperCase()); }
 function rumoAtual(){
   if (rumoBussola != null) return rumoBussola;
+  if (rota && posVis && rotaRumo != null) { const sg = noCaminho(rota.c, posVis); if (sg.d < 25) { const c = rota.c, k = Math.min(sg.i + 1, c.length - 1); return distM(sg.pt, c[k]) > 3 || k === c.length - 1 ? rumo(sg.pt, c[k]) : rumo(sg.pt, c[Math.min(k + 1, c.length - 1)]); } }
   if (rumoGPS != null) return rumoGPS;
   if (rota && minhaPos && rotaRumo != null) return rotaRumo;
   const t = alvoPos(); return t && minhaPos ? rumo(minhaPos, t.pos) : 0;
@@ -941,37 +964,77 @@ function navDesenhar(){
   if (fala) falar(fala);
   navCamera();
 }
-function navCamera(force){
-  if (!navegando || !mapa || !minhaPos) return;
+// ---------- animação contínua (posição deslizando, mapa girando suave) ----------
+let posVis = null, posDe = null, posPara = null, posT0 = 0, posDur = 1, ultFix = 0, rumoVis = null, animId = 0, ultQuadro = 0, ultMoveEnd = 0, navGlide = 0, toques = 0;
+function alvoVis(){
+  if (navegando && rota && minhaPos) { const sg = noCaminho(rota.c, minhaPos); if (sg.d < 25) return sg.pt; }
+  return minhaPos;
+}
+function novoFix(){
+  if (!minhaPos) return;
+  const agora = performance.now(), ap = alvoVis(), intervalo = ultFix ? agora - ultFix : 1000;
+  ultFix = agora;
+  if (!posVis || distM(posVis, ap) > 120) { posVis = ap.slice(); posDe = ap.slice(); posPara = ap.slice(); posDur = 1; }
+  else { posDe = posVis.slice(); posPara = ap.slice(); posDur = Math.min(Math.max(intervalo, 500), 2500); }
+  posT0 = agora; animar();
+}
+function animar(){ if (!animId) animId = requestAnimationFrame(quadro); }
+function quadro(ts){
+  animId = 0;
+  if (!mapa || !posVis) return;
+  const dt = Math.min(100, ultQuadro ? ts - ultQuadro : 16); ultQuadro = ts;
+  const u = Math.min(1, Math.max(0, (ts - posT0) / posDur));
+  posVis = [posDe[0] + (posPara[0] - posDe[0]) * u, posDe[1] + (posPara[1] - posDe[1]) * u];
+  if (meMk) meMk.setLatLng(posVis);
+  if (meCirc) meCirc.setLatLng(posVis);
+  if (navegando) navQuadro(dt);
+  if (navegando || u < 1) animId = requestAnimationFrame(quadro); else ultQuadro = 0;
+}
+function navQuadro(dt){
   const h = rumoAtual();
-  if (!meNavMk) meNavMk = L.marker(minhaPos, { icon: L.divIcon({ className: "", html: '<div class="me-nav"><svg viewBox="0 0 24 24"><path d="M12 2l7 19-7-4-7 4z" fill="#F5C518" stroke="#0B1638" stroke-width="1.6" stroke-linejoin="round"/></svg></div>', iconSize: [46, 46], iconAnchor: [23, 23] }), zIndexOffset: 2000, interactive: false }).addTo(mapa);
-  else meNavMk.setLatLng(minhaPos);
-  if (meMk) meMk.setOpacity(0);
-  if (navSeguir) {
-    const agora = Date.now();
-    if (force || agora - navCam > 400) {
-      navCam = agora;
-      if (mapa.setBearing && Math.abs(((mapa.getBearing() + h) % 360 + 540) % 360 - 180) > 3) mapa.setBearing(-h);
-      // a pessoa fica na parte de baixo da tela, olhando para a frente
-      const z = 18, mpp = 156543.03 * Math.cos(minhaPos[0] * Math.PI / 180) / Math.pow(2, z), d = mpp * mapa.getSize().y * 0.22;
-      const r = Math.PI / 180, la = minhaPos[0] * r, lo = minhaPos[1] * r, br = h * r, ang = d / 6371000;
-      const la2 = Math.asin(Math.sin(la) * Math.cos(ang) + Math.cos(la) * Math.sin(ang) * Math.cos(br));
-      const lo2 = lo + Math.atan2(Math.sin(br) * Math.sin(ang) * Math.cos(la), Math.cos(ang) - Math.sin(la) * Math.sin(la2));
-      mapa.setView([la2 / r, lo2 / r], z, { animate: !force });
+  if (rumoVis == null) rumoVis = h;
+  const diff = ((h - rumoVis) % 360 + 540) % 360 - 180;
+  if (Math.abs(diff) > 1.2) { const lim = 110 * dt / 1000, st = Math.max(-lim, Math.min(lim, diff * (1 - Math.exp(-dt / 380)))); rumoVis = (rumoVis + st + 360) % 360; }
+  if (!meNavMk) meNavMk = L.marker(posVis, { icon: L.divIcon({ className: "", html: '<div class="me-nav"><svg viewBox="0 0 24 24"><path d="M12 2l7 19-7-4-7 4z" fill="#F5C518" stroke="#0B1638" stroke-width="1.6" stroke-linejoin="round"/></svg></div>', iconSize: [46, 46], iconAnchor: [23, 23] }), zIndexOffset: 2000, interactive: false }).addTo(mapa);
+  else meNavMk.setLatLng(posVis);
+  if (meMk && meMk.options.opacity !== 0) meMk.setOpacity(0);
+  if (meCirc && meCirc.options.opacity !== 0) meCirc.setStyle({ opacity: 0, fillOpacity: 0 });
+  // linha amarela começa exatamente na seta
+  if (rota && rotaCasa && (!rotaTrimPos || distM(rotaTrimPos, posVis) > 0.3)) {
+    rotaTrimPos = posVis.slice();
+    const sg = noCaminho(rota.c, posVis); linhaRota([posVis].concat(rota.c.slice(sg.i + 1)));
+  } else if (linha && !rota) { const t = alvoPos(); if (t) linha.setLatLngs([posVis, t.pos]); }
+  if (navSeguir && !toques && !mapa._animatingZoom && !(mapa._panAnim && mapa._panAnim._inProgress)) {
+    if (mapa.setBearing && Math.abs(((mapa.getBearing() + rumoVis) % 360 + 540) % 360 - 180) > 0.05) mapa.setBearing(-rumoVis);
+    const sz = mapa.getSize(), p = mapa.latLngToContainerPoint(posVis);
+    let dx = p.x - sz.x / 2, dy = p.y - sz.y * 0.70;
+    if (performance.now() < navGlide) { const k = 1 - Math.exp(-dt / 140); dx *= k; dy *= k; }
+    if (Math.abs(dx) > 0.05 || Math.abs(dy) > 0.05) {
+      mapa._rawPanBy(L.point(dx, dy)); mapa.fire("move");
+      const agora = performance.now(); if (agora - ultMoveEnd > 300) { ultMoveEnd = agora; mapa.fire("moveend"); }
     }
   }
-  const a = mapa.latLngToContainerPoint(minhaPos);
-  const dest = [minhaPos[0] + Math.cos(h * Math.PI / 180) * 0.0001, minhaPos[1] + Math.sin(h * Math.PI / 180) * 0.0001 / Math.cos(minhaPos[0] * Math.PI / 180)];
-  const b = mapa.latLngToContainerPoint(dest), deg = Math.atan2(b.x - a.x, a.y - b.y) * 180 / Math.PI;
-  const el = meNavMk.getElement && meNavMk.getElement(), sv = el && el.querySelector("svg"); if (sv) sv.style.transform = `rotate(${deg}deg)`;
+  const el = meNavMk.getElement && meNavMk.getElement(), sv = el && el.querySelector("svg");
+  if (sv) sv.style.transform = `rotate(${(rumoVis + (mapa.getBearing ? mapa.getBearing() : 0)) % 360}deg)`;
+}
+function navCamera(force){
+  if (!navegando || !mapa) return;
+  if (!posVis && minhaPos) { posVis = alvoVis().slice(); posDe = posVis.slice(); posPara = posVis.slice(); posDur = 1; }
+  if (!posVis) return;
+  if (force) {
+    rumoVis = rumoAtual();
+    if (mapa.setBearing) mapa.setBearing(-rumoVis);
+    if (Math.round(mapa.getZoom()) !== 18) mapa.setView(posVis, 18, { animate: false });
+    navGlide = performance.now() + 700;
+  }
+  animar();
 }
 function bussola(e){
   let h = null;
   if (e.webkitCompassHeading != null) h = e.webkitCompassHeading;
   else if (e.absolute && e.alpha != null) h = 360 - e.alpha;
   if (h == null || isNaN(h)) return;
-  rumoBussola = rumoBussola == null ? h : (rumoBussola + ((((h - rumoBussola) % 360) + 540) % 360 - 180) * 0.3 + 360) % 360;
-  navCamera();
+  rumoBussola = rumoBussola == null ? h : (rumoBussola + ((((h - rumoBussola) % 360) + 540) % 360 - 180) * 0.25 + 360) % 360;
 }
 async function pedirTela(){ try { navLock = await navigator.wakeLock.request("screen"); navLock.addEventListener("release", () => { navLock = null; }); } catch (e) {} }
 async function entrarNav(){
@@ -986,7 +1049,7 @@ async function entrarNav(){
   } catch (e) {}
   pedirTela();
   if (mapa) { mapa.invalidateSize();  }
-  atualizarNav(); navCamera(true);
+  tirarRotaLinhas(); atualizarNav(); navCamera(true);
 }
 function sairNav(parar){
   if (!navegando) return;
@@ -996,9 +1059,11 @@ function sairNav(parar){
   try { speechSynthesis.cancel(); } catch (e) {}
   if (meNavMk && mapa) { mapa.removeLayer(meNavMk); meNavMk = null; }
   if (meMk) meMk.setOpacity(1);
+  if (meCirc) meCirc.setStyle({ opacity: 1, fillOpacity: .1 });
+  rumoVis = null; navGlide = 0; toques = 0;
   if (mapa) { if (mapa.setBearing) { mapa.setBearing(0); mapa.setPitch(0); } setTimeout(() => mapa.invalidateSize(), 50); }
   if (parar) { alvo = null; rota = null; }
-  atualizarNav();
+  tirarRotaLinhas(); atualizarNav();
 }
 function somUI(){
   const b = $("nvSom"); b.setAttribute("aria-pressed", vozLigada); b.setAttribute("aria-label", vozLigada ? "Desligar a voz" : "Ligar a voz");
