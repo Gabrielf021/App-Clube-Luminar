@@ -15,22 +15,48 @@ store.del("luminar_pin");
 const perfil = () => (SES && SES.perfil) || "";
 const ehDirecao = () => perfil() === "Direção";
 const NAV = { "Direção": ["inicio", "lancar", "mapa", "camisetas", "barracas", "crachas"], "Diretoria": ["inicio", "unidade", "mapa", "evento", "cracha"], "Apoio": ["inicio", "cozinha", "mapa", "evento", "cracha"] };
-const PODE = { "Diretoria": ["inicio", "unidade", "mapa", "evento", "cracha", "provas", "cozinha", "checklist", "avisos"], "Apoio": ["inicio", "cozinha", "mapa", "evento", "cracha", "checklist", "avisos", "provas"] };
+const PODE = { "Diretoria": ["inicio", "unidade", "mapa", "evento", "cracha", "provas", "cozinha", "checklist", "avisos", "onibus"], "Apoio": ["inicio", "cozinha", "mapa", "evento", "cracha", "checklist", "avisos", "onibus", "provas"] };
 const pode = v => ehDirecao() || (PODE[perfil()] || []).includes(v);
 async function tkSW(t){ try { const c = await caches.open("luminar-auth"); const u = k => new URL(k, location.href).href; if (t) { await c.put(u("tk-luminar"), new Response(t)); await c.put(u("api-luminar"), new Response(API)); } else { await c.delete(u("tk-luminar")); } } catch (e) {} }
 
 class ApiError extends Error { constructor(m, code){ super(m); this.code = code; } }
 /* cache local: cada aba aparece na hora com os últimos dados e depois se atualiza */
-const CACHE_ACOES = ["mapa", "inicio", "pagamentos", "painel", "camisetas", "barracas", "provas", "membros", "unidade", "evento", "cozinha", "checklist", "avisos"];
+const CACHE_ACOES = ["onibus", "mapa", "inicio", "pagamentos", "painel", "camisetas", "barracas", "provas", "membros", "unidade", "evento", "cozinha", "checklist", "avisos"];
 let modoCache = false, avisouOffline = false;
 const cacheLer = a => { try { const v = localStorage.getItem("luminar_c_" + a); return v ? JSON.parse(v) : null; } catch (e) { return null; } };
 const cacheGravar = (a, j) => { try { localStorage.setItem("luminar_c_" + a, JSON.stringify(j)); } catch (e) {} };
 const cacheLimpar = () => { try { Object.keys(localStorage).filter(k => k.indexOf("luminar_c_") === 0).forEach(k => localStorage.removeItem(k)); } catch (e) {} };
 let frescoProx = false;
+/* fila: o que foi feito sem sinal fica guardado no celular e vai sozinho quando a internet voltar */
+const FILA_ACOES = { lancar: 1, chamada: 1, ponto: 1, camiseta: 1, barraca: 1, refeicao: 1, assento: 1, sos: 1 };
+const filaLer = () => { try { return JSON.parse(localStorage.getItem("luminar_fila") || "[]"); } catch (e) { return []; } };
+const filaGravar = L => { try { localStorage.setItem("luminar_fila", JSON.stringify(L)); } catch (e) {} filaUI(); };
+const novoUid = () => Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+function rotuloFila(a, d){
+  d = d || {};
+  if (a === "lancar") return `Pagamento de ${brl(+d.valor || 0)} · ${(d.inscritos || []).join(", ")}`;
+  if (a === "chamada") return `Chamada · ${d.unidade || "unidade"}`;
+  if (a === "ponto") return d.excluir ? "Excluir ponto do mapa" : `Ponto no mapa · ${d.nome || ""}`;
+  if (a === "camiseta") return `Camiseta · ${d.nome || ""}`;
+  if (a === "barraca") return "Barraca";
+  if (a === "refeicao") return "Cozinha";
+  if (a === "assento") return `Ônibus · lugar ${d.assento}`;
+  if (a === "sos") return "Pedido de ajuda (SOS)";
+  return a;
+}
 async function api(action, data, post){
   const cacheavel = !post && !data && CACHE_ACOES.includes(action);
   if (cacheavel && modoCache) { const c = cacheLer(action); if (c) return c; }
   if (!API || API.indexOf("http") !== 0) throw new ApiError("O app ainda não foi ligado ao Apps Script. Edite o arquivo config.js.", "config");
+  const filaOk = post && FILA_ACOES[action] && !(data && data.__daFila);
+  if (filaOk) { data = Object.assign({}, data); if (!data.uid) data.uid = novoUid(); }
+  const guardar = () => {
+    const d = Object.assign({}, data); delete d.__daFila;
+    filaGravar(filaLer().concat([{ action, data: d, t: Date.now(), rotulo: rotuloFila(action, d) }]));
+    return new ApiError("Sem sinal: ficou guardado no celular e será enviado sozinho quando a internet voltar.", "fila");
+  };
+  if (filaOk && navigator.onLine === false) throw guardar();
+  if (data && data.__daFila) { data = Object.assign({}, data); delete data.__daFila; }
   let res;
   try {
     const base = action === "login" ? { action } : { action, tk: TK };
@@ -40,7 +66,7 @@ async function api(action, data, post){
     } else {
       res = await fetch(API + "?" + new URLSearchParams(Object.assign(base, data || {})));
     }
-  } catch (e) { throw new ApiError("Sem conexão. Verifique a internet e tente de novo.", "net"); }
+  } catch (e) { if (filaOk) throw guardar(); throw new ApiError("Sem conexão. Verifique a internet e tente de novo.", "net"); }
   let j; try { j = await res.json(); } catch (e) { throw new ApiError("Resposta inesperada do Apps Script. Confira a implantação.", "bad"); }
   if (!j.ok) { if (j.code === "pin" && TK) sairSessao("A sua sessão terminou. Digite o seu PIN de novo."); throw new ApiError(j.error || "Erro.", j.code); }
   if (post) Object.keys(loaded).forEach(k => { if (k !== view) delete loaded[k]; });
@@ -83,7 +109,7 @@ $("gateForm").addEventListener("submit", async e => {
 $("logout").addEventListener("click", async () => { const b = $("logout"); b.disabled = true; await desativarPush(); store.del("luminar_bio"); b.disabled = false; sairSessao("Digite o seu PIN pessoal para entrar."); });
 
 /* ---------- navegação ---------- */
-const TITLES = { inicio:"Início", lancar:"Pagamentos", painel:"Painel do Campori", camisetas:"Camisetas", barracas:"Barracas", crachas:"Crachás", provas:"Provas DSA", mapa:"Mapa do Parque", unidade:"Minha unidade", evento:"Campori DSA", cozinha:"Cozinha", checklist:"O que levar", avisos:"Avisos", acessos:"Acessos", cracha:"Meu crachá" };
+const TITLES = { onibus:"Ônibus", inicio:"Início", lancar:"Pagamentos", painel:"Painel do Campori", camisetas:"Camisetas", barracas:"Barracas", crachas:"Crachás", provas:"Provas DSA", mapa:"Mapa do Parque", unidade:"Minha unidade", evento:"Campori DSA", cozinha:"Cozinha", checklist:"O que levar", avisos:"Avisos", acessos:"Acessos", cracha:"Meu crachá" };
 let view = "inicio";
 const loaded = {};
 let pilha = [];
@@ -123,9 +149,10 @@ $("voltar").addEventListener("click", voltar);
   document.addEventListener("touchstart", e => { const t = e.touches[0]; ok = !$("voltar").hidden && t.clientX < 28 && instalado; x0 = t.clientX; y0 = t.clientY; }, { passive: true });
   document.addEventListener("touchend", e => { if (!ok) return; ok = false; const t = e.changedTouches[0]; if (t.clientX - x0 > 70 && Math.abs(t.clientY - y0) < 60) voltar(); }, { passive: true });
 })();
-const VIEW_ACAO = { mapa: "mapa", inicio: "inicio", lancar: "pagamentos", painel: "painel", camisetas: "camisetas", barracas: "barracas", provas: "provas", crachas: "membros", unidade: "unidade", evento: "evento", cozinha: "cozinha", checklist: "checklist", avisos: "avisos" };
+const VIEW_ACAO = { onibus: "onibus", mapa: "mapa", inicio: "inicio", lancar: "pagamentos", painel: "painel", camisetas: "camisetas", barracas: "barracas", provas: "provas", crachas: "membros", unidade: "unidade", evento: "evento", cozinha: "cozinha", checklist: "checklist", avisos: "avisos" };
 function carregarView(v){
   if (v === "inicio") return loadInicio();
+  if (v === "onibus") return loadOnibus();
   if (v === "lancar") return loadLanc();
   if (v === "barracas") return loadBarr();
   if (v === "provas") return loadProvas();
@@ -243,8 +270,8 @@ $("lForm").addEventListener("submit", async e => {
         });
       } catch (err) {
         picked = sel; $("lValor").value = String(guard.valor).replace(".", ","); $("lData").value = guard.data; $("lQuem").value = guard.quem; $("lObs").value = guard.obs; renderChips();
-        document.querySelectorAll("#lList .pend").forEach(x => x.remove());
-        toast(`Não lançou: ${err.message}`, true);
+        if (err.code === "fila") { picked = []; renderChips(); $("lValor").value = ""; $("lQuem").value = ""; $("lObs").value = ""; document.querySelectorAll("#lList .pend .d").forEach(x => { x.textContent = x.textContent.replace("salvando na planilha…", "sem sinal · vai quando a internet voltar"); }); toast(err.message); }
+        else { document.querySelectorAll("#lList .pend").forEach(x => x.remove()); toast(`Não lançou: ${err.message}`, true); }
       }
     }
     delete loaded.painel;
@@ -333,7 +360,7 @@ $("cForm").addEventListener("submit", async e => {
   try { const j = await api("camiseta", dados, true); cacheGravar("camisetas", j);
     cam = (j.pessoas || []).sort((a,b) => a.nome.localeCompare(b.nome, "pt-BR")); renderCam();
     toast(`${payload.nome}: ${st === "PAGO" ? "pago" : "pendente"}${tam ? " · " + tam : ""}.`); }
-  catch (err) { toast(`Não salvou ${payload.nome}: ${err.message}`, true); }
+  catch (err) { toast(err.code === "fila" ? err.message : `Não salvou ${payload.nome}: ${err.message}`, err.code !== "fila"); }
 });
 
 /* ---------- utilidades de data e nome ---------- */
@@ -469,7 +496,7 @@ $("bForm").addEventListener("submit", async e => {
   try {
     const j = await api("barraca", dados, true); cacheGravar("barracas", j);
     barr = j.barracas || barr; bPeople = j.pessoas || bPeople; renderBarr(); toast(`${nomeB} salva.`);
-  } catch (err) { toast(`Não salvou ${nomeB}: ${err.message}`, true); }
+  } catch (err) { toast(err.code === "fila" ? err.message : `Não salvou ${nomeB}: ${err.message}`, err.code !== "fila"); }
 });
 
 /* ---------- CRACHÁS ---------- */
@@ -720,7 +747,7 @@ async function garantirMapa(){
   ["touchend", "touchcancel"].forEach(ev => mc.addEventListener(ev, e => { toques = e.touches.length; if (!toques) navGlide = performance.now() + 600; }, { passive: true }));
   camadas.sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 20, maxNativeZoom: 19, attribution: "Imagens © Esri" });
   camadas.rua = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 20, maxNativeZoom: 19, attribution: "© OpenStreetMap" });
-  camadas.sat.addTo(mapa);
+  camadas.sat.addTo(mapa); ajustarZoomOffline();
   grpPontos = L.layerGroup().addTo(mapa); grpPessoas = L.layerGroup().addTo(mapa);
   mapa.on("click", e => { if (!modoAdd) return; abrirPonto(null, [e.latlng.lat, e.latlng.lng]); setModoAdd(false); });
   setTimeout(() => mapa.invalidateSize(), 100);
@@ -765,7 +792,7 @@ async function loadMapa(){
   const j = await api("mapa");
   pontos = j.pontos || []; pessoas = (j.pessoas || []).map(p => Object.assign({}, p, { t: p.t || Date.now() - (p.idade || 0) * 1000 }));
   desenhar(); iniciarGPS();
-  if (alvoPendente && pontos.length) { const a = alvoPendente; alvoPendente = null; seguir(a); }
+  if (alvoPendente && (pontos.length || alvoPendente.tipo === "coord")) { const a = alvoPendente; alvoPendente = null; seguir(a); }
   if (!modoCache) agendarPoll();
 }
 function agendarPoll(){
@@ -811,6 +838,7 @@ $("mpAdd").addEventListener("click", () => setModoAdd(!modoAdd));
 // seguir até um ponto ou pessoa
 function alvoPos(){
   if (!alvo) return null;
+  if (alvo.tipo === "coord") return { nome: alvo.nome, pos: alvo.pos };
   if (alvo.tipo === "ponto") { const p = pontos.find(x => x.row === alvo.id); return p ? { nome: p.nome, pos: [p.lat, p.lng] } : null; }
   const p = pessoas.find(x => x.id === alvo.id); return p ? { nome: tc(p.nome), pos: [p.lat, p.lng], t: p.t } : null;
 }
@@ -876,7 +904,16 @@ function seguir(a){
   alvo = a; rota = null; rotaAjustada = false; rotaBusca = 0; iniciarGPS(); atualizarNav();
   const t = alvoPos(); if (t && mapa) { const pts = minhaPos ? [minhaPos, t.pos] : [t.pos]; if (pts.length > 1) mapa.fitBounds(pts, { padding: [70, 70], maxZoom: 18 }); else mapa.setView(t.pos, 18); }
 }
+let sosMk = null;
+function marcaCoord(){
+  if (!mapa) return;
+  const c = alvo && alvo.tipo === "coord" ? alvo.pos : null;
+  if (!c) { if (sosMk) { mapa.removeLayer(sosMk); sosMk = null; } return; }
+  if (!sosMk) sosMk = L.marker(c, { icon: L.divIcon({ className: "", html: '<div class="mk" style="background:#b3261e"><i>SOS</i></div>', iconSize: [34, 34], iconAnchor: [17, 34] }), zIndexOffset: 1500, interactive: false }).addTo(mapa);
+  else sosMk.setLatLng(c);
+}
 function atualizarNav(){
+  marcaCoord();
   const t = alvoPos();
   if (!alvo) { limparRota(); $("mpNav").hidden = true; rota = null; return; }
   if (!t) { limparRota(); $("mpNav").hidden = false; $("mpNavN").textContent = alvo.tipo === "pessoa" ? "A pessoa parou de compartilhar" : "Ponto removido"; $("mpNavD").textContent = "Toque em × para fechar"; $("mpNavR").textContent = ""; return; }
@@ -1105,7 +1142,7 @@ $("ptForm").addEventListener("submit", async e => {
   pontos = ptEdit ? pontos.map(x => x.row === ptEdit.row ? Object.assign({}, x, dados, { row: x.row }) : x) : pontos.concat([Object.assign({}, dados, { row: -Date.now() })]);
   desenhar(); fecharPonto(); toast(`Salvando ${nome}…`);
   try { const j = await api("ponto", dados, true); pontos = j.pontos || pontos; cacheGravar("mapa", { ok: true, pontos, pessoas, tipos: [] }); desenhar(); toast(`${nome} salvo no mapa.`); }
-  catch (err) { pontos = antes; desenhar(); toast(`Não salvou o ponto: ${err.message}`, true); }
+  catch (err) { if (err.code === "fila") { toast(err.message); return; } pontos = antes; desenhar(); toast(`Não salvou o ponto: ${err.message}`, true); }
 });
 let delArm = false;
 $("ptDel").addEventListener("click", async () => {
@@ -1171,9 +1208,10 @@ const ICON = {
   cozinha: '<path d="M4 11h16v3a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6v-3z"/><path d="M2 11h20"/><path d="M9 7.5c0-1 1-1.5 1-2.5M14 7.5c0-1 1-1.5 1-2.5"/>',
   checklist: '<path d="M10 6h10M10 12h10M10 18h10"/><path d="M3.5 6l1.5 1.5 2.5-3M3.5 12l1.5 1.5 2.5-3M3.5 18l1.5 1.5 2.5-3"/>',
   acessos: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/>',
-  provas: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>'
+  provas: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
+  onibus: '<rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M8 18v3M16 18v3"/><circle cx="8" cy="14.5" r=".8"/><circle cx="16" cy="14.5" r=".8"/>'
 };
-const ATALHO_NOME = { avisos: "Avisos", unidade: "Unidades", evento: "Evento", cozinha: "Cozinha", checklist: "O que levar", acessos: "Acessos", provas: "Provas" };
+const ATALHO_NOME = { onibus: "Ônibus", avisos: "Avisos", unidade: "Unidades", evento: "Evento", cozinha: "Cozinha", checklist: "O que levar", acessos: "Acessos", provas: "Provas" };
 const ATALHOS = { "Direção": ["avisos", "unidade", "evento", "cozinha", "checklist", "acessos"], "Diretoria": ["avisos", "cozinha", "checklist"], "Apoio": ["avisos", "checklist", "provas"] };
 function aplicarPerfil(){
   const p = perfil() || "Diretoria", nav = NAV[p] || NAV.Diretoria;
@@ -1245,7 +1283,7 @@ $("uChGo").addEventListener("click", async () => {
   const b = $("uChGo"); b.disabled = true; b.textContent = "Salvando…";
   const presentes = Array.from(document.querySelectorAll("#uCh input:checked")).map(i => i.value);
   try { uDados = await api("chamada", { presentes, unidade: uDados.unidade }, true); renderUnidade(); toast(`Chamada salva: ${presentes.length} presentes.`); }
-  catch (err) { toast(err.message, true); } finally { b.disabled = false; b.textContent = "Salvar chamada"; }
+  catch (err) { toast(err.message, err.code !== "fila"); } finally { b.disabled = false; b.textContent = "Salvar chamada"; }
 });
 
 /* ---------- EVENTO ---------- */
@@ -1311,7 +1349,7 @@ function fecharCr(){ $("crSheetBg").hidden = true; document.body.style.overflow 
 async function gravarCz(dados, msg){
   toast("Salvando na planilha…");
   try { const j = await api("refeicao", dados, true); czDados = j; cacheGravar("cozinha", Object.assign({ ok: true }, j)); renderCozinha(); toast(msg); }
-  catch (err) { toast(`Não salvou: ${err.message}`, true); }
+  catch (err) { toast(err.code === "fila" ? err.message : `Não salvou: ${err.message}`, err.code !== "fila"); }
 }
 $("czAdd").addEventListener("click", () => abrirCz(null));
 $("czRAdd").addEventListener("click", () => abrirCr(null));
@@ -1414,7 +1452,7 @@ async function pushUI(){
 let avs = [];
 async function loadAvisos(){ const j = await api("avisos"); avs = j.avisos || []; renderAvisos(); pushUI(); }
 function renderAvisos(){
-  $("avList").innerHTML = avs.map(a => `<li class="card av-it"><div class="av-h"><b>${esc(a.titulo)}</b>${a.para === "Direção" ? '<span class="pill res">Só direção</span>' : ""}</div><p>${esc(a.mensagem).replace(/\n/g, "<br>")}</p><small>${esc(a.por)} · ${esc(quando(a.data))}${a.push ? " · notificação: " + esc(a.push) : ""}</small></li>`).join("")
+  $("avList").innerHTML = avs.map(a => `<li class="card av-it${/SOS/.test(a.titulo) ? " sos" : ""}"><div class="av-h"><b>${esc(a.titulo)}</b>${a.para === "Direção" ? '<span class="pill res">Só direção</span>' : ""}</div><p>${esc(a.mensagem).replace(/\n/g, "<br>")}</p><small>${esc(a.por)} · ${esc(quando(a.data))}${a.push ? " · notificação: " + esc(a.push) : ""}</small>${coordAviso(a) ? `<button type="button" class="av-go" data-sos-ir="${a.row}">Ir até lá no mapa</button>` : ""}</li>`).join("")
     || '<li class="empty">Nenhum aviso ainda.</li>';
 }
 $("avForm").addEventListener("submit", async e => {
@@ -1559,9 +1597,208 @@ async function atualizarEu(){
   } catch (e) {}
 }
 
+/* ---------- fila de envio (sem sinal) ---------- */
+let filaEnviando = false;
+function filaUI(){
+  const b = $("filaBtn"); if (!b) return;
+  const n = filaLer().length;
+  b.hidden = !n || !TK; b.classList.toggle("env", filaEnviando);
+  b.textContent = filaEnviando ? "Enviando…" : `${n} aguardando envio`;
+  b.setAttribute("aria-label", `${n} ${n === 1 ? "item feito" : "itens feitos"} sem sinal, aguardando envio. Toque para tentar agora.`);
+}
+async function filaEnviar(manual){
+  if (filaEnviando || !TK) return;
+  let L = filaLer(); if (!L.length) return;
+  if (navigator.onLine === false) { if (manual) toast(`Ainda sem sinal. Guardado: ${L.map(x => x.rotulo).join(" · ")}`); return; }
+  filaEnviando = true; filaUI();
+  let enviados = 0, erros = [];
+  try {
+    while ((L = filaLer()).length) {
+      const it = L[0];
+      try { await api(it.action, Object.assign({}, it.data, { __daFila: 1 }), true); enviados++; }
+      catch (err) {
+        if (err.code === "net") break;           // sem sinal de novo: tenta depois
+        if (err.code === "pin") { filaEnviando = false; filaUI(); return; }
+        erros.push(`${it.rotulo}: ${err.message}`);
+      }
+      filaGravar(filaLer().slice(1));
+    }
+  } finally { filaEnviando = false; filaUI(); }
+  if (enviados) { toast(`Internet de volta: ${enviados} ${enviados === 1 ? "item enviado" : "itens enviados"} para a planilha.`); Object.keys(loaded).forEach(k => delete loaded[k]); refresh(); }
+  if (erros.length) toast(`Não foi possível enviar ${erros.join(" · ")}`, true);
+  else if (manual && !enviados && filaLer().length) toast("Ainda sem sinal. Vou tentar de novo sozinho.");
+}
+$("filaBtn").addEventListener("click", () => filaEnviar(true));
+window.addEventListener("online", () => setTimeout(() => filaEnviar(), 1500));
+document.addEventListener("visibilitychange", () => { if (!document.hidden) filaEnviar(); });
+setInterval(() => { if (filaLer().length && !document.hidden) filaEnviar(); }, 25000);
+
+/* ---------- mapa sem internet (imagens de satélite do parque) ---------- */
+const TILE_SAT = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
+const offInfo = () => { try { return JSON.parse(store.get("luminar_mapa_off") || "null"); } catch (e) { return null; } };
+function offUI(){
+  const i = offInfo(), ok = $("mpOffOk"); if (ok) ok.hidden = !i;
+  $("offSt").textContent = i ? `Baixado em ${new Date(i.t).toLocaleDateString("pt-BR")} às ${new Date(i.t).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} · ${i.n} imagens. Pode baixar de novo para atualizar.` : "Ainda não baixado.";
+  $("offGo").textContent = i ? "Baixar de novo" : "Baixar mapa do parque";
+}
+function tilesParque(){
+  let s = PARQUE[0] - 0.008, n = PARQUE[0] + 0.008, w = PARQUE[1] - 0.0085, e = PARQUE[1] + 0.0085;
+  (pontos || []).forEach(p => { if (Math.abs(p.lat - PARQUE[0]) < 0.02 && Math.abs(p.lng - PARQUE[1]) < 0.02) { s = Math.min(s, p.lat - 0.002); n = Math.max(n, p.lat + 0.002); w = Math.min(w, p.lng - 0.002); e = Math.max(e, p.lng + 0.002); } });
+  const tx = (lng, z) => Math.floor((lng + 180) / 360 * 2 ** z), ty = (lat, z) => { const r = lat * Math.PI / 180; return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z); };
+  const out = [];
+  for (let z = 14; z <= 18; z++) for (let x = tx(w, z); x <= tx(e, z); x++) for (let y = ty(n, z); y <= ty(s, z); y++) out.push(TILE_SAT.replace("{z}", z).replace("{y}", y).replace("{x}", x));
+  return out;
+}
+let offBaixando = false;
+async function baixarMapa(){
+  if (offBaixando) return;
+  if (navigator.onLine === false) { toast("Conecte-se à internet (de preferência Wi-Fi) para baixar o mapa.", true); return; }
+  offBaixando = true; const b = $("offGo"); b.disabled = true; $("offBarW").hidden = false;
+  const L = tilesParque(); let feitos = 0, falhas = 0;
+  try {
+    const cache = await caches.open("luminar-tiles-v1");
+    let i = 0;
+    const um = async () => {
+      while (i < L.length) {
+        const u = L[i++];
+        try {
+          if (!(await cache.match(u))) {
+            let r; try { r = await fetch(u, { mode: "cors" }); } catch (e) { r = await fetch(u, { mode: "no-cors" }); }
+            if (r.ok || r.type === "opaque") await cache.put(u, r); else falhas++;
+          }
+        } catch (e) { falhas++; }
+        feitos++; $("offBar").style.width = Math.round(feitos / L.length * 100) + "%"; $("offSt").textContent = `Baixando… ${feitos} de ${L.length}`;
+      }
+    };
+    await Promise.all([um(), um(), um(), um(), um(), um()]);
+    if (falhas > L.length * 0.2) toast(`O download falhou em ${falhas} imagens. Tente de novo com uma internet melhor.`, true);
+    else { store.set("luminar_mapa_off", JSON.stringify({ t: Date.now(), n: L.length - falhas })); toast("Mapa do parque baixado. Ele funciona mesmo sem sinal."); }
+  } catch (e) { toast("Não consegui guardar o mapa neste celular.", true); }
+  finally { offBaixando = false; b.disabled = false; $("offBarW").hidden = true; offUI(); }
+}
+$("mpOff").addEventListener("click", () => { offUI(); $("offSheetBg").hidden = false; });
+$("offX").addEventListener("click", () => { $("offSheetBg").hidden = true; });
+$("offSheetBg").addEventListener("click", e => { if (e.target === $("offSheetBg")) $("offSheetBg").hidden = true; });
+$("offGo").addEventListener("click", baixarMapa);
+// sem sinal, o mapa usa as imagens baixadas (até o zoom 18) e só aumenta a imagem nos zooms maiores
+function ajustarZoomOffline(){ if (!camadas.sat) return; const z = navigator.onLine === false ? 18 : 19; if (camadas.sat.options.maxNativeZoom !== z) { camadas.sat.options.maxNativeZoom = z; if (mapa && mapa.hasLayer(camadas.sat)) camadas.sat.redraw(); } }
+window.addEventListener("online", ajustarZoomOffline); window.addEventListener("offline", ajustarZoomOffline);
+
+/* ---------- SOS: pedir ajuda à direção ---------- */
+let sosPos = null;
+function abrirSos(){
+  sosPos = minhaPos ? { lat: minhaPos[0], lng: minhaPos[1], acc: 0 } : null;
+  $("sosTx").value = ""; $("sosLoc").textContent = sosPos ? "Localização encontrada." : "Procurando a sua localização…";
+  $("sosSheetBg").hidden = false; document.body.style.overflow = "hidden";
+  if (navigator.geolocation) navigator.geolocation.getCurrentPosition(p => {
+    sosPos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy || 0) };
+    $("sosLoc").textContent = sosPos.acc ? `Localização encontrada (precisão de ${sosPos.acc} m).` : "Localização encontrada.";
+  }, err => { if (!sosPos) $("sosLoc").textContent = err.code === 1 ? "Sem permissão de localização: o pedido vai sem o local. Diga onde está no detalhe." : "Não achei a localização: diga onde está no detalhe."; }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 });
+}
+function fecharSos(){ $("sosSheetBg").hidden = true; document.body.style.overflow = ""; }
+$("iSos").addEventListener("click", abrirSos); $("mpSos").addEventListener("click", abrirSos);
+$("sosX").addEventListener("click", fecharSos);
+$("sosSheetBg").addEventListener("click", e => { if (e.target === $("sosSheetBg")) fecharSos(); });
+$("sosForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const m = (document.querySelector("input[name=sosM]:checked") || {}).value || "Outro", tx = $("sosTx").value.trim();
+  const motivo = m === "Outro" ? (tx || "Precisa de ajuda") : m + (tx ? " · " + tx : "");
+  const b = $("sosGo"); b.disabled = true; b.textContent = "Enviando…";
+  try {
+    const d = Object.assign({ motivo }, sosPos || {});
+    const j = await api("sos", d, true);
+    fecharSos();
+    const n = j.envio && j.envio.entregues;
+    toast(n ? `Pedido enviado: ${n} ${n === 1 ? "celular da direção avisado" : "celulares da direção avisados"}. Fique onde está, se puder.` : "Pedido registrado nos avisos da direção. Se for urgente, ligue para um diretor.");
+  } catch (err) {
+    if (err.code === "fila") { fecharSos(); toast("Sem sinal: o pedido será enviado assim que houver internet. Se for urgente, procure um adulto ou ligue para um diretor.", true); }
+    else toast(err.message, true);
+  } finally { b.disabled = false; b.textContent = "Enviar pedido de ajuda"; }
+});
+function coordAviso(a){ const m = String(a.mensagem || "").match(/Local:\s*(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/); return m ? [+m[1], +m[2]] : null; }
+$("avList").addEventListener("click", e => {
+  const b = e.target.closest("[data-sos-ir]"); if (!b) return;
+  const a = avs.find(x => String(x.row) === b.dataset.sosIr), c = a && coordAviso(a); if (!c) return;
+  alvoPendente = { tipo: "coord", id: c.join(","), pos: c, nome: (a.titulo || "SOS").replace(/^\W*SOS\s*·\s*/, "SOS · ") };
+  go("mapa");
+});
+
+/* ---------- ÔNIBUS (46 lugares, banheiro no fundo à esquerda) ---------- */
+let onb = null, onbSel = null;
+const ONB_FILAS = 12;
+const tipoPessoa = p => /diret|conselh|apoio|instrut/i.test((p && (p.categoria || p.cargo)) || "") ? "Diretoria" : "Criança";
+function assentosLayout(){
+  // fileiras 1–11: 4 lugares (janela, corredor | corredor, janela); fileira 12: banheiro à esquerda + 45 e 46
+  const out = [];
+  for (let f = 1; f <= ONB_FILAS; f++) {
+    const b = (f - 1) * 4;
+    if (f < ONB_FILAS) out.push([b + 1, b + 2, "a", b + 3, b + 4]);
+    else out.push(["wc", "a", 45, 46]);
+  }
+  return out;
+}
+async function loadOnibus(){ onb = await api("onibus"); renderOnibus(); }
+function renderOnibus(){
+  const A = {}; ((onb && onb.assentos) || []).forEach(x => { if (x.nome) A[x.n] = x; });
+  const q = $("onbQ").value.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  let achou = null;
+  const seat = n => {
+    const x = A[n], cls = x ? (x.tipo === "Diretoria" ? " d" : " c") : "";
+    const hit = q && x && x.nome.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").includes(q);
+    if (hit && !achou) achou = n;
+    return `<button type="button" class="seat${cls}${hit ? " achou" : ""}${x && x.pend ? " pend" : ""}" data-as="${n}" aria-label="Lugar ${n}${x ? ": " + esc(x.nome) + " (" + esc(x.tipo) + ")" : ": livre"}"><span class="n">${n}</span>${x ? `<span class="p">${esc(primeiro(x.nome))}</span>` : ""}</button>`;
+  };
+  let html = '<div class="frente"><span class="mot"><i></i>Motorista</span><span>Frente · porta ›</span></div>';
+  assentosLayout().forEach(f => f.forEach(c => { html += c === "a" ? '<div class="aisle" aria-hidden="true"></div>' : c === "wc" ? '<div class="wc" aria-label="Banheiro">WC · banheiro</div>' : seat(c); }));
+  html += '<div class="fundo">Fundo do ônibus</div>';
+  $("bus").innerHTML = html;
+  const vals = Object.values(A), nc = vals.filter(x => x.tipo !== "Diretoria").length, nd = vals.length - nc;
+  $("onbC").textContent = nc; $("onbD").textContent = nd; $("onbL").textContent = 46 - vals.length;
+  $("onbHint").textContent = ehDirecao() ? "Toque num lugar para marcar quem senta nele." : "Toque num lugar para ver quem está sentado.";
+  const sentados = new Set(vals.map(x => x.nome.toLowerCase()));
+  const falta = ((onb && onb.pessoas) || []).filter(p => !sentados.has(p.nome.toLowerCase()));
+  $("onbFaltaC").hidden = !falta.length || !ehDirecao();
+  $("onbFaltaN").textContent = `(${falta.length})`;
+  $("onbFalta").innerHTML = falta.map(p => `<li class="${tipoPessoa(p) === "Diretoria" ? "d" : "c"}">${esc(p.nome)}</li>`).join("");
+  $("asLista").innerHTML = falta.map(p => `<option value="${esc(p.nome)}">`).join("");
+  if (achou) { const el = document.querySelector(`.seat[data-as="${achou}"]`); if (el) el.scrollIntoView({ block: "center", behavior: "smooth" }); }
+  const t = $("tOnib"); if (t && onb) t.textContent = `${vals.length} de 46 lugares marcados`;
+}
+$("onbQ").addEventListener("input", () => { if (onb) renderOnibus(); });
+$("bus").addEventListener("click", e => {
+  const b = e.target.closest("[data-as]"); if (!b) return;
+  const n = +b.dataset.as, x = ((onb && onb.assentos) || []).find(a => a.n === n && a.nome);
+  if (!ehDirecao()) { toast(x ? `Lugar ${n}: ${x.nome} (${x.tipo === "Diretoria" ? "diretoria" : "criança"}).` : `Lugar ${n} está livre.`); return; }
+  onbSel = n; $("asT").textContent = `Lugar ${n}`;
+  const fila = Math.ceil(n / 4), pos = n >= 45 ? (n === 46 ? "janela" : "corredor") : ([1, 0].includes(n % 4) ? "janela" : "corredor");
+  $("asSub").textContent = `Fileira ${n >= 45 ? 12 : fila} · ${pos} · lado ${n >= 45 || n % 4 === 3 || n % 4 === 0 ? "direito" : "esquerdo"}`;
+  $("asNome").value = x ? x.nome : "";
+  document.querySelector(`input[name=asT][value="${x && x.tipo === "Diretoria" ? "Diretoria" : "Criança"}"]`).checked = true;
+  $("asDel").hidden = !x; $("asSheetBg").hidden = false; document.body.style.overflow = "hidden"; setTimeout(() => $("asNome").focus(), 60);
+});
+$("asNome").addEventListener("change", () => { const p = ((onb && onb.pessoas) || []).find(x => x.nome.toLowerCase() === $("asNome").value.trim().toLowerCase()); if (p) document.querySelector(`input[name=asT][value="${tipoPessoa(p)}"]`).checked = true; });
+function fecharAs(){ $("asSheetBg").hidden = true; document.body.style.overflow = ""; }
+$("asX").addEventListener("click", fecharAs);
+$("asSheetBg").addEventListener("click", e => { if (e.target === $("asSheetBg")) fecharAs(); });
+async function gravarAssento(n, nome, tipo){
+  const antes = JSON.parse(JSON.stringify(onb));
+  // tira a pessoa de outro lugar (cada pessoa ocupa um lugar só)
+  onb.assentos = (onb.assentos || []).filter(a => a.n !== n && !(nome && a.nome.toLowerCase() === nome.toLowerCase()));
+  if (nome) onb.assentos.push({ n, nome, tipo, pend: true });
+  renderOnibus(); fecharAs();
+  try { onb = await api("assento", { assento: n, nome, tipo }, true); cacheGravar("onibus", onb); renderOnibus(); toast(nome ? `${primeiro(nome)} no lugar ${n}.` : `Lugar ${n} liberado.`); }
+  catch (err) { if (err.code === "fila") { toast(err.message); return; } onb = antes; renderOnibus(); toast(`Não salvou: ${err.message}`, true); }
+}
+$("asForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const nome = $("asNome").value.trim().replace(/\s+/g, " "); if (!nome) { toast("Digite o nome de quem senta aqui.", true); return; }
+  gravarAssento(onbSel, nome, (document.querySelector("input[name=asT]:checked") || {}).value || "Criança");
+});
+$("asDel").addEventListener("click", () => gravarAssento(onbSel, "", ""));
+
 /* ---------- início ---------- */
 function boot(){
-  iniciado = true; const h = location.hash.slice(1), v = TITLES[h] && pode(h) ? h : "inicio";
+  iniciado = true; filaUI(); setTimeout(() => filaEnviar(), 2000); const h = location.hash.slice(1), v = TITLES[h] && pode(h) ? h : "inicio";
   if (!ehAba(v)) { history.replaceState({ v: "inicio" }, "", "#inicio"); view = "inicio"; pilha = []; }
   go(v);
 }

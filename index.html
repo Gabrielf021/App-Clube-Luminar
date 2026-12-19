@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="Luminar DSA">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://server.arcgisonline.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://routing.openstreetmap.de; worker-src 'self'; manifest-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://server.arcgisonline.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org; connect-src 'self' https://server.arcgisonline.com https://script.google.com https://script.googleusercontent.com https://routing.openstreetmap.de; worker-src 'self'; manifest-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -143,6 +143,7 @@ fieldset.f{border:0;margin:0 0 14px;padding:0}
   <button class="iconbtn voltar" id="voltar" type="button" aria-label="Voltar" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
   <img src="logo.jpg" alt="" width="44" height="44" id="logoTop">
   <div class="t"><h1 id="title">Luminar DSA</h1><p>Clube Luminar · Campori DSA</p></div>
+  <button class="fila" id="filaBtn" type="button" hidden aria-live="polite"></button>
   <button class="iconbtn" id="refresh" aria-label="Atualizar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
   <button class="iconbtn" id="contaBtn" aria-label="Minha conta"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg></button>
 </header>
@@ -203,6 +204,7 @@ fieldset.f{border:0;margin:0 0 14px;padding:0}
   </div>
   <div class="card"><div class="next" id="iNext"><div class="skel" style="grid-column:1/-1"></div></div></div>
   <div class="card aviso-card" id="iAviso" hidden role="button" tabindex="0"></div>
+  <button type="button" class="sos-card" id="iSos"><span class="sos-ic">SOS</span><span><b>Preciso de ajuda</b><small>Avisa a direção na hora, com a sua localização</small></span></button>
   <div class="dica" id="iDica" hidden><div id="iDicaT"></div><button type="button" id="iDicaGo">Ativar</button><button type="button" class="x" id="iDicaX" aria-label="Dispensar">×</button></div>
   <div class="tiles" id="iEq" hidden>
     <button class="tile" type="button" data-go="checklist"><span>Minha mochila</span><b id="tMoc">–</b><div class="track"><i id="tMocB"></i></div><em id="tMocF">&nbsp;</em></button>
@@ -215,6 +217,7 @@ fieldset.f{border:0;margin:0 0 14px;padding:0}
     <button class="tile" type="button" data-go="barracas" id="tBarT"><span>Sem barraca</span><b id="tBarr">–</b><em id="tBarF">&nbsp;</em></button>
   </div>
   <div class="atalhos" id="iAtalhos"></div>
+  <button class="tile wide" type="button" data-go="onibus"><span>Ônibus · 46 lugares</span><b class="wt" id="tOnib">Quem senta onde</b><em>Toque para abrir ›</em></button>
   <button class="tile wide" type="button" data-go="provas"><span>Provas DSA</span><b class="wt">Responsáveis, portas e ensaios</b><em>Toque para abrir ›</em></button>
   <div class="card"><h2>Cronograma até o Campori</h2><ul class="tl" id="iTl"><li><div class="skel" style="grid-column:1/-1"></div></li></ul></div>
 </section>
@@ -560,6 +563,59 @@ body.navegando .toast{bottom:calc(var(--safe-b) + 120px)}
 .tipos label:has(input:checked){background:#0B1638;border-color:#F5C518;color:#fff;box-shadow:0 0 0 2px #F5C518}
 .tipos label:has(input:checked)::after{content:"✓";margin-left:auto;font:900 16px Inter,sans-serif;color:#F5C518}
 .tipos label:has(input:focus-visible){outline:3px solid #F5C518;outline-offset:2px}
+
+/* fila de envio, SOS, mapa sem internet, ônibus */
+.fila{border:0;border-radius:99px;background:#F5C518;color:#0B1638;font:800 12px Inter,sans-serif;padding:7px 11px;white-space:nowrap;cursor:pointer}
+.fila.env{background:#e8ecf6}
+.sos-card{width:100%;display:flex;align-items:center;gap:14px;text-align:left;background:#b3261e;color:#fff;border:0;border-radius:18px;padding:14px 16px;margin-bottom:14px;cursor:pointer;box-shadow:0 6px 18px rgba(179,38,30,.35)}
+.sos-card b{display:block;font:800 17px Montserrat,sans-serif}.sos-card small{display:block;font-size:13px;opacity:.9;margin-top:2px}
+.sos-ic,.sos-fab{font:900 15px Montserrat,sans-serif;letter-spacing:.5px}
+.sos-ic{flex:none;width:52px;height:52px;border-radius:50%;background:#fff;color:#b3261e;display:grid;place-items:center}
+.sos-fab{position:absolute;left:12px;bottom:calc(var(--safe-b) + 18px);z-index:500;width:60px;height:60px;border-radius:50%;border:3px solid #fff;background:#b3261e;color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.35);cursor:pointer}
+body.navegando .sos-fab{bottom:calc(var(--safe-b) + 128px)}
+.sos-mot{display:flex;flex-wrap:wrap;gap:8px}
+.sos-mot label{position:relative}.sos-mot input{position:absolute;opacity:0;pointer-events:none}
+.sos-mot span{display:block;padding:10px 13px;border-radius:12px;border:2px solid var(--line);font-weight:700;font-size:14px;cursor:pointer}
+.sos-mot input:checked+span{background:#b3261e;border-color:#b3261e;color:#fff}
+.sos-mot input:focus-visible+span{outline:3px solid #F5C518;outline-offset:2px}
+.sos-loc{font-size:13px;color:var(--muted);margin:4px 0 12px}
+.sos-btn{background:#b3261e;color:#fff}
+.av-it.sos{border:2px solid #b3261e}.av-it.sos .av-h b{color:#b3261e}
+.av-go{margin-top:10px;border:0;border-radius:12px;background:#b3261e;color:#fff;font:800 14px Montserrat,sans-serif;padding:10px 14px;cursor:pointer}
+.mp-btn .cnt.ok{background:#1f7a45;color:#fff}
+.off-st{font-weight:700;margin:6px 0 10px}
+.off-bar{margin-bottom:14px}
+.onb-top input{width:100%;margin-top:12px;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--soft);color:var(--ink);padding:0 12px;font:500 15px Inter,sans-serif}
+.onb-leg{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;font-weight:600}
+.onb-leg b{margin-left:4px}
+.lg{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px}
+.lg.c,.seat.c{background:#1c7ed6;border-color:#1c7ed6;color:#fff}
+.lg.d,.seat.d{background:#F08C00;border-color:#F08C00;color:#fff}
+.lg.l{background:#fff;border:2px solid #c9d2ea}
+.onb-hint{font-size:13px;color:var(--muted);margin:10px 0 0}
+.bus{background:#e9edf6;border:4px solid #F5C518;border-radius:38px 38px 18px 18px;padding:16px 12px 14px;margin:0 auto 14px;max-width:380px;display:grid;grid-template-columns:1fr 1fr .55fr 1fr 1fr;gap:7px}
+.bus .frente{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;font:800 11px Inter,sans-serif;color:#5b6684;text-transform:uppercase;letter-spacing:.6px;padding:0 4px 6px;border-bottom:2px dashed #c9d2ea;margin-bottom:4px}
+.bus .mot{display:flex;align-items:center;gap:6px}
+.bus .mot i{width:26px;height:26px;border-radius:50%;border:3px solid #5b6684;display:inline-block}
+.bus .aisle{display:grid;place-items:center;font:700 10px Inter,sans-serif;color:#9aa4bf}
+.seat{aspect-ratio:1/1.05;min-height:0;border:2px solid #c9d2ea;background:#fff;color:#0B1638;border-radius:10px 10px 6px 6px;padding:2px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;font-family:Inter,sans-serif;overflow:hidden}
+.seat .n{font:800 11px Inter,sans-serif;opacity:.75}
+.seat .p{font:700 10px/1.1 Inter,sans-serif;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seat.achou{outline:4px solid #F5C518;outline-offset:1px;animation:pisca 1s ease-in-out 3}
+@keyframes pisca{50%{transform:scale(1.12)}}
+.seat:focus-visible{outline:3px solid #0B1638;outline-offset:2px}
+.seat.pend{opacity:.6}
+.wc{grid-column:1/3;border:2px solid #8a94ad;background:#d5dbe8;border-radius:10px;display:grid;place-items:center;font:800 13px Inter,sans-serif;color:#4a5470;min-height:52px}
+.bus .fundo{grid-column:1/-1;text-align:center;font:800 11px Inter,sans-serif;color:#5b6684;text-transform:uppercase;letter-spacing:.6px;padding-top:6px;border-top:2px dashed #c9d2ea;margin-top:4px}
+.onb-falta{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:wrap;gap:6px}
+.onb-falta li{background:var(--soft);border-radius:99px;padding:6px 11px;font-size:13px;font-weight:600}
+.onb-falta li.d{border-left:5px solid #F08C00}.onb-falta li.c{border-left:5px solid #1c7ed6}
+.as-tipo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.as-tipo label{position:relative}.as-tipo input{position:absolute;opacity:0;pointer-events:none}
+.as-tipo span{display:block;text-align:center;padding:12px 8px;border-radius:12px;border:2px solid var(--line);font-weight:800;font-size:14px;cursor:pointer}
+.as-tipo .c input:checked+span{background:#1c7ed6;border-color:#1c7ed6;color:#fff}
+.as-tipo .d input:checked+span{background:#F08C00;border-color:#F08C00;color:#fff}
+.as-tipo input:focus-visible+span{outline:3px solid #F5C518;outline-offset:2px}
 </style>
 <section id="v-mapa" class="view" hidden>
   <div id="map" role="application" aria-label="Mapa do Parque do Peão"></div>
@@ -573,8 +629,10 @@ body.navegando .toast{bottom:calc(var(--safe-b) + 120px)}
     <button type="button" class="mp-btn" id="mpMe" aria-label="Centralizar na minha localização"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
     <button type="button" class="mp-btn" id="mpPeople" aria-label="Pessoas no mapa e compartilhar localização"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14.6c1.9.7 3.1 2.5 3.5 5.4"/></svg><span class="cnt" id="mpCnt" hidden>0</span></button>
     <button type="button" class="mp-btn" id="mpAdd" aria-label="Marcar um ponto no mapa" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button type="button" class="mp-btn" id="mpOff" aria-label="Mapa sem internet"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="cnt ok" id="mpOffOk" hidden>✓</span></button>
     <button type="button" class="mp-btn" id="mpFit" aria-label="Ver o parque inteiro"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
   </div>
+  <button type="button" class="sos-fab" id="mpSos" aria-label="Pedir ajuda à direção">SOS</button>
   <div class="mp-hint" id="mpHint" hidden>Toque no mapa onde fica o ponto</div>
   <div class="nv" id="nv" hidden>
     <div class="nv-top" aria-live="polite"><span class="nv-ic" id="nvIc"></span><div class="nv-tx"><small id="nvSm">–</small><b id="nvBig">Calculando o caminho…</b></div></div>
@@ -597,6 +655,68 @@ body.navegando .toast{bottom:calc(var(--safe-b) + 120px)}
   </div>
 </section>
 
+
+<div class="sheet-bg" id="offSheetBg" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="offT">
+    <div class="grab"></div>
+    <h3 id="offT">Mapa sem internet</h3>
+    <p class="sub">Baixa as imagens de satélite do Parque do Peão para o mapa e a sua localização funcionarem mesmo sem sinal. Faça isso com Wi-Fi, antes de sair.</p>
+    <div class="off-st" id="offSt">Ainda não baixado.</div>
+    <div class="track off-bar" hidden id="offBarW"><i id="offBar"></i></div>
+    <button class="btn" id="offGo" type="button">Baixar mapa do parque</button>
+    <button class="linkb muted" id="offX" type="button" style="width:100%;margin-top:6px">Fechar</button>
+  </div>
+</div>
+
+<div class="sheet-bg" id="sosSheetBg" hidden>
+  <form class="sheet sos-sheet" id="sosForm" role="dialog" aria-modal="true" aria-labelledby="sosT" novalidate>
+    <div class="grab"></div>
+    <h3 id="sosT">Pedir ajuda à direção</h3>
+    <p class="sub">A direção recebe uma notificação na hora com o seu nome e onde você está.</p>
+    <fieldset class="f"><legend>O que aconteceu?</legend>
+      <div class="sos-mot" id="sosMot">
+        <label><input type="radio" name="sosM" value="Alguém se machucou"><span>Alguém se machucou</span></label>
+        <label><input type="radio" name="sosM" value="Alguém está passando mal"><span>Passando mal</span></label>
+        <label><input type="radio" name="sosM" value="Desbravador perdido"><span>Desbravador perdido</span></label>
+        <label><input type="radio" name="sosM" value="Me perdi"><span>Me perdi</span></label>
+        <label><input type="radio" name="sosM" value="Outro" checked><span>Outro</span></label>
+      </div>
+    </fieldset>
+    <div class="f"><label for="sosTx">Detalhe <span class="muted" style="font-weight:500">(opcional)</span></label><input id="sosTx" autocomplete="off" maxlength="120" placeholder="Ex.: perto do portão 3"></div>
+    <p class="sos-loc" id="sosLoc">Procurando a sua localização…</p>
+    <button class="btn sos-btn" id="sosGo" type="submit">Enviar pedido de ajuda</button>
+    <button class="linkb muted" id="sosX" type="button" style="width:100%;margin-top:6px">Cancelar</button>
+  </form>
+</div>
+
+<!-- ===== ÔNIBUS ===== -->
+<section id="v-onibus" class="view" hidden>
+  <div class="card onb-top">
+    <div class="onb-leg"><span><i class="lg c"></i>Criança <b id="onbC">0</b></span><span><i class="lg d"></i>Diretoria <b id="onbD">0</b></span><span><i class="lg l"></i>Livres <b id="onbL">46</b></span></div>
+    <input id="onbQ" type="search" placeholder="Procurar pessoa no ônibus" autocomplete="off" aria-label="Procurar pessoa no ônibus">
+    <p class="onb-hint" id="onbHint">Toque num lugar para ver quem está sentado.</p>
+  </div>
+  <div class="bus" id="bus" aria-label="Mapa do ônibus de 46 lugares"></div>
+  <div class="card" id="onbFaltaC" hidden><h2>Ainda sem lugar <span class="muted" id="onbFaltaN"></span></h2><ul class="onb-falta" id="onbFalta"></ul></div>
+</section>
+
+<div class="sheet-bg" id="asSheetBg" hidden>
+  <form class="sheet" id="asForm" role="dialog" aria-modal="true" aria-labelledby="asT" novalidate>
+    <div class="grab"></div>
+    <h3 id="asT">Lugar 1</h3>
+    <p class="sub" id="asSub"></p>
+    <div class="f"><label for="asNome">Quem senta aqui</label><input id="asNome" autocomplete="off" list="asLista" placeholder="Digite o nome"><datalist id="asLista"></datalist></div>
+    <fieldset class="f"><legend>Marcar como</legend>
+      <div class="as-tipo">
+        <label class="c"><input type="radio" name="asT" value="Criança" checked><span>Criança (azul)</span></label>
+        <label class="d"><input type="radio" name="asT" value="Diretoria"><span>Diretoria (laranja)</span></label>
+      </div>
+    </fieldset>
+    <button class="btn" id="asGo" type="submit">Salvar lugar</button>
+    <button class="linkb" id="asDel" type="button" style="width:100%;margin-top:6px;color:var(--no)" hidden>Liberar este lugar</button>
+    <button class="linkb muted" id="asX" type="button" style="width:100%;margin-top:2px">Cancelar</button>
+  </form>
+</div>
 <div class="sheet-bg" id="ptSheetBg" hidden>
   <form class="sheet" id="ptForm" role="dialog" aria-modal="true" aria-labelledby="ptTitle" novalidate>
     <div class="grab"></div>
@@ -1073,6 +1193,6 @@ body.navegando .toast{bottom:calc(var(--safe-b) + 120px)}
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn" hidden>Desfazer</button></div>
 
 <script src="config.js"></script>
-<script src="app.js?v=23"></script>
+<script src="app.js?v=24"></script>
 </body>
 </html>

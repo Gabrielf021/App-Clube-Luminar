@@ -1,5 +1,5 @@
 // Luminar DSA — cache para abrir o app sem internet
-const CACHE = "luminar-v23";
+const CACHE = "luminar-v24";
 const TILES = "luminar-tiles-v1";
 const SHELL = ["./", "index.html", "app.js", "config.js", "logo.jpg", "icon-180.png", "icon-192.png", "icon-512.png", "manifest.webmanifest", "vendor/qrcode.js", "vendor/jsqr.js", "vendor/leaflet/leaflet.js", "vendor/leaflet-rotate/leaflet-rotate.js", "vendor/leaflet/leaflet.css"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
@@ -31,7 +31,8 @@ self.addEventListener("push", e => {
       const j = await r.json();
       if (j.ok && j.aviso) { titulo = j.aviso.titulo || titulo; corpo = j.aviso.mensagem || corpo; }
     } catch (err) {}
-    await self.registration.showNotification(titulo, { body: corpo, icon: "icon-192.png", badge: "icon-192.png", tag: "aviso-luminar", renotify: true, data: { url: "./#avisos" } });
+    const sos = /SOS/.test(titulo);
+    await self.registration.showNotification(titulo, { body: corpo, icon: "icon-192.png", badge: "icon-192.png", tag: sos ? "sos-luminar-" + Date.now() : "aviso-luminar", renotify: true, requireInteraction: sos, vibrate: sos ? [400, 150, 400, 150, 400] : undefined, data: { url: "./#avisos" } });
   })());
 });
 self.addEventListener("notificationclick", e => {
