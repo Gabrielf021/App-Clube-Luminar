@@ -421,6 +421,27 @@ function drawCount(){
   const d = t.d; $("iWhen").textContent = `${WDL[d.getDay()].replace(/^./, c => c.toUpperCase())}, ${dm(t.ev.data)}${t.ev.hora ? " às " + t.ev.hora.replace(":", "h") : ""} · ${t.ev.evento}`;
 }
 let cronoOrd = [];
+/* card de presença (direção): total da última chamada, do mesmo cache da aba Unidades */
+function desenhaPresenca(j){
+  const rs = (j && j.resumoChamada) || [], com = rs.filter(x => x.presentes != null);
+  const pres = com.reduce((a, x) => a + (+x.presentes || 0), 0), tot = com.reduce((a, x) => a + (+x.total || 0), 0);
+  const ch = (j && j.chamada) || {}, d = ch.data ? toDate(ch.data) : null;
+  $("tPresL").textContent = `Presença · ${ch.evento || "último encontro"}${d ? " · " + dm(ch.data) : ""}`;
+  $("tPres").textContent = com.length ? `${pres} de ${tot} presentes` : "Nenhuma chamada feita ainda";
+  const falta = rs.length - com.length;
+  $("tPresF").textContent = !rs.length ? "Toque para abrir as unidades ›" : falta ? `${falta} ${falta === 1 ? "unidade ainda não fez" : "unidades ainda não fizeram"} a chamada · ver por unidade ›` : "Todas as unidades fizeram a chamada · ver por unidade ›";
+  $("tPresT").className = "tile wide pres" + (com.length && !falta ? " good" : falta ? " warn" : "");
+}
+async function presencaInicio(){
+  const t = $("tPresT"); if (!ehDirecao()) { t.hidden = true; return; }
+  t.hidden = false;
+  const c = cacheLer("unidade"); if (c) desenhaPresenca(c);
+  try {
+    const v = await versaoServidor(), m = cacheMeta("unidade");
+    if (c && v && m && m.v === v && Date.now() - m.t < CACHE_MAX) return;
+    const j = await api("unidade"); if (v) cacheMetaGravar("unidade", v); desenhaPresenca(j);
+  } catch (e) {}
+}
 function textoLembrete(x){
   const d = toDate(x.data), hoje = today(), amanha = (() => { const t = new Date(); t.setDate(t.getDate() + 1); return t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0"); })();
   const quando = x.data === hoje ? "Hoje" : x.data === amanha ? "Amanhã" : `${WDL[d.getDay()].replace(/^./, c => c.toUpperCase())}, ${dm(x.data)}`;
@@ -465,7 +486,7 @@ async function loadInicio(){
   $("tBarT").className = "tile" + (b && b.semBarraca === 0 ? " good" : b && b.semBarraca > 0 ? " warn" : "");
   }
   const sorted = crono.filter(x => x.data).sort((a, b) => (a.data + (a.hora || "")).localeCompare(b.data + (b.hora || ""))).concat(crono.filter(x => !x.data));
-  cronoOrd = sorted;
+  cronoOrd = sorted; presencaInicio();
   if (nx && ehDirecao()) $("iNext").insertAdjacentHTML("beforeend", `<button type="button" class="lembrar" style="grid-column:1/-1" data-lembrar="${sorted.indexOf(nx)}">🔔 Mandar lembrete para todos</button>`);
   let nowSet = false;
   $("iTl").innerHTML = sorted.map(x => {
@@ -757,7 +778,11 @@ async function lxSend(texto){
   finally { lxBusy = false; $("lxGo").disabled = false; lxSave(); lxDraw(false); }
 }
 function lxGrow(){ const t = $("lxIn"); t.style.height = "auto"; t.style.height = Math.min(120, t.scrollHeight) + "px"; }
-function lxOpen(){ $("lx").hidden = false; document.body.style.overflow = "hidden"; lxDraw(false); setTimeout(() => $("lxIn").focus({ preventScroll: true }), 80); }
+let lxAquecido = 0;
+function lxOpen(){
+  // deixa o resumo das planilhas pronto no servidor enquanto a pessoa digita: a 1ª resposta sai mais rápido
+  if (Date.now() - lxAquecido > 15 * 60000) { lxAquecido = Date.now(); api("lacteaAquecer").catch(() => {}); }
+  $("lx").hidden = false; document.body.style.overflow = "hidden"; lxDraw(false); setTimeout(() => $("lxIn").focus({ preventScroll: true }), 80); }
 function lxClose(){ $("lx").hidden = true; document.body.style.overflow = ""; }
 $("lxFab").addEventListener("click", lxOpen);
 $("lxX").addEventListener("click", lxClose);
