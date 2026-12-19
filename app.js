@@ -69,7 +69,7 @@ async function api(action, data, post){
   } catch (e) { if (filaOk) throw guardar(); throw new ApiError("Sem conexão. Verifique a internet e tente de novo.", "net"); }
   let j; try { j = await res.json(); } catch (e) { throw new ApiError("Resposta inesperada do Apps Script. Confira a implantação.", "bad"); }
   if (!j.ok) { if (j.code === "pin" && TK) sairSessao("A sua sessão terminou. Digite o seu PIN de novo."); throw new ApiError(j.error || "Erro.", j.code); }
-  if (post) Object.keys(loaded).forEach(k => { if (k !== view) delete loaded[k]; });
+  if (post) { Object.keys(loaded).forEach(k => { if (k !== view) delete loaded[k]; }); verChecado = 0; }
   if (cacheavel) cacheGravar(action, j);
   return j;
 }
@@ -169,16 +169,41 @@ function carregarView(v){
   if (v === "cracha") return loadCracha();
 }
 async function comCache(v){ modoCache = true; try { await carregarView(v); } finally { modoCache = false; } }
+/* versão dos dados: a aba só busca de novo quando algo mudou na planilha */
+const SEMPRE_BUSCAR = { mapa: 1 };      // o mapa tem as localizações ao vivo
+const CACHE_MAX = 10 * 60000;           // mesmo sem mudança, renova a cada 10 min
+let verServ = null, verChecado = 0, verPromessa = null;
+const cacheMeta = a => { try { return JSON.parse(localStorage.getItem("luminar_cm_" + a) || "null"); } catch (e) { return null; } };
+const cacheMetaGravar = (a, v) => { try { localStorage.setItem("luminar_cm_" + a, JSON.stringify({ v, t: Date.now() })); } catch (e) {} };
+async function versaoServidor(forcar){
+  if (!forcar && verServ && Date.now() - verChecado < 30000) return verServ;
+  if (verPromessa) return verPromessa;
+  verPromessa = (async () => {
+    try { const j = await api("dadosV"); if (j && j.v != null) { verServ = String(j.v); verChecado = Date.now(); } } catch (e) {}
+    finally { verPromessa = null; }
+    return verServ;
+  })();
+  return verPromessa;
+}
 let refreshSeq = 0;
 async function refresh(){
-  const v = view, acao = VIEW_ACAO[v], seq = ++refreshSeq;
+  const v = view, acao = VIEW_ACAO[v], seq = ++refreshSeq, forcado = frescoProx;
   const r = $("refresh"); r.classList.add("spin");
   const salvo = acao && !(v === "unidade" && uSelU) ? cacheLer(acao) : null;
   try {
     if (salvo) { try { await comCache(v); loaded[v] = true; } catch (e) {} }   // 1) mostra na hora o que já estava salvo
     if (!acao) { await carregarView(v); loaded[v] = true; return; }
     if (v === "unidade" && uSelU) { await carregarView(v); loaded[v] = true; return; }
+    const pVer = SEMPRE_BUSCAR[acao] ? null : versaoServidor(forcado);
+    let verAgora = null;
+    if (!forcado && pVer && salvo) {
+      verAgora = await pVer;
+      const m = cacheMeta(acao);
+      if (verAgora && m && m.v === verAgora && Date.now() - m.t < CACHE_MAX) { loaded[v] = true; return; }   // nada mudou: fica o que já está na tela
+    }
     const novo = await api(acao);                                             // 2) busca a versão nova
+    if (!verAgora && pVer) verAgora = await pVer;
+    if (verAgora) cacheMetaGravar(acao, verAgora);
     avisouOffline = false;
     if (!salvo || JSON.stringify(novo) !== JSON.stringify(salvo)) {            // 3) redesenha só se mudou
       if (seq === refreshSeq && view === v) await comCache(v);
@@ -192,6 +217,11 @@ async function refresh(){
   finally { if (seq === refreshSeq) r.classList.remove("spin"); }
 }
 $("refresh").addEventListener("click", () => { frescoProx = true; refresh(); });
+setInterval(async () => {
+  if (!TK || document.hidden || travado || view === "mapa" || !VIEW_ACAO[view]) return;
+  const antes = verServ, agora = await versaoServidor(true);
+  if (antes && agora && agora !== antes) refresh();        // alguém mudou algo: atualiza a aba aberta
+}, 45000);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { saiuEm = Date.now(); return; }
   if (!TK) return;
@@ -390,9 +420,25 @@ function drawCount(){
   }
   const d = t.d; $("iWhen").textContent = `${WDL[d.getDay()].replace(/^./, c => c.toUpperCase())}, ${dm(t.ev.data)}${t.ev.hora ? " às " + t.ev.hora.replace(":", "h") : ""} · ${t.ev.evento}`;
 }
+let cronoOrd = [];
+function textoLembrete(x){
+  const d = toDate(x.data), hoje = today(), amanha = (() => { const t = new Date(); t.setDate(t.getDate() + 1); return t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0"); })();
+  const quando = x.data === hoje ? "Hoje" : x.data === amanha ? "Amanhã" : `${WDL[d.getDay()].replace(/^./, c => c.toUpperCase())}, ${dm(x.data)}`;
+  return { titulo: `Lembrete: ${x.evento}`.slice(0, 60), mensagem: `${quando}${x.hora ? " às " + x.hora.replace(":", "h") : ""}: ${x.evento}${x.detalhe ? " · " + x.detalhe : ""}. Contamos com você!` };
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-lembrar]"); if (!b || !ehDirecao()) return;
+  const x = cronoOrd[+b.dataset.lembrar]; if (!x) return;
+  const t = textoLembrete(x);
+  go("avisos");
+  $("avTit").value = t.titulo; $("avMsg").value = t.mensagem;
+  const r = document.querySelector('input[name=avPara][value="Todos"]'); if (r) r.checked = true;
+  setTimeout(() => { $("avForm").scrollIntoView({ behavior: "smooth", block: "start" }); }, 80);
+  toast("Confira o lembrete e toque em Enviar. Todos com notificação ligada recebem no celular.");
+});
 async function loadInicio(){
   const j = await api("inicio");
-  crono = j.cronograma || [];
+  crono = (j.cronograma || []).slice().sort((a, b) => !a.data ? 1 : !b.data ? -1 : (a.data + (a.hora || "")).localeCompare(b.data + (b.hora || "")));
   drawCount(); clearInterval(tick); tick = setInterval(drawCount, 30000);
   const hoje = today();
   const nx = crono.find(x => x.data && x.data >= hoje && x.tipo !== "Saída") || crono.find(x => x.data && x.data >= hoje);
@@ -418,14 +464,17 @@ async function loadInicio(){
   $("tBarF").textContent = b ? (b.pendencias ? `${b.pendencias} barraca${b.pendencias > 1 ? "s" : ""} com pendência` : "Todas as barracas completas") : "Sem dados";
   $("tBarT").className = "tile" + (b && b.semBarraca === 0 ? " good" : b && b.semBarraca > 0 ? " warn" : "");
   }
-  const sorted = crono.filter(x => x.data).concat(crono.filter(x => !x.data));
+  const sorted = crono.filter(x => x.data).sort((a, b) => (a.data + (a.hora || "")).localeCompare(b.data + (b.hora || ""))).concat(crono.filter(x => !x.data));
+  cronoOrd = sorted;
+  if (nx && ehDirecao()) $("iNext").insertAdjacentHTML("beforeend", `<button type="button" class="lembrar" style="grid-column:1/-1" data-lembrar="${sorted.indexOf(nx)}">🔔 Mandar lembrete para todos</button>`);
   let nowSet = false;
   $("iTl").innerHTML = sorted.map(x => {
     let cls = "";
     if (!x.data) cls = "tbd"; else if (x.data < hoje) cls = "past"; else if (!nowSet) { cls = "now"; nowSet = true; }
     if (x.tipo === "Saída") cls += " big";
     const d = x.data ? toDate(x.data) : null;
-    return `<li class="${cls}"><span class="dt">${d ? dm(x.data) + `<small>${WD[d.getDay()]}</small>` : "a conf."}</span><span class="dot"></span><span class="tx"><b>${esc(x.evento)}</b><span>${[x.hora ? x.hora.replace(":", "h") : "", x.detalhe].filter(Boolean).map(esc).join(" · ")}</span></span></li>`;
+    const lem = ehDirecao() && x.data && x.data >= hoje ? `<button type="button" class="lembrar" data-lembrar="${sorted.indexOf(x)}">🔔 Lembrar todos</button>` : "";
+    return `<li class="${cls}"><span class="dt">${d ? dm(x.data) + `<small>${WD[d.getDay()]}</small>` : "a conf."}</span><span class="dot"></span><span class="tx"><b>${esc(x.evento)}</b><span>${[x.hora ? x.hora.replace(":", "h") : "", x.detalhe].filter(Boolean).map(esc).join(" · ")}</span></span>${lem}</li>`;
   }).join("") || '<li><span></span><span></span><span class="tx">Nada no cronograma ainda.</span></li>';
 }
 document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => go(b.dataset.go)));
@@ -745,9 +794,10 @@ async function garantirMapa(){
   const mc = mapa.getContainer();
   mc.addEventListener("touchstart", e => { toques = e.touches.length; }, { passive: true });
   ["touchend", "touchcancel"].forEach(ev => mc.addEventListener(ev, e => { toques = e.touches.length; if (!toques) navGlide = performance.now() + 600; }, { passive: true }));
-  camadas.sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 20, maxNativeZoom: 19, attribution: "Imagens © Esri" });
+  camadas.sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 20, maxNativeZoom: 19, attribution: "© Esri" });
   camadas.rua = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 20, maxNativeZoom: 19, attribution: "© OpenStreetMap" });
   camadas.sat.addTo(mapa); ajustarZoomOffline();
+  if (mapa.attributionControl) mapa.attributionControl.setPrefix(false);
   grpPontos = L.layerGroup().addTo(mapa); grpPessoas = L.layerGroup().addTo(mapa);
   mapa.on("click", e => { if (!modoAdd) return; abrirPonto(null, [e.latlng.lat, e.latlng.lng]); setModoAdd(false); });
   setTimeout(() => mapa.invalidateSize(), 100);
@@ -1728,12 +1778,12 @@ let onb = null, onbSel = null;
 const ONB_FILAS = 12;
 const tipoPessoa = p => /diret|conselh|apoio|instrut/i.test((p && (p.categoria || p.cargo)) || "") ? "Diretoria" : "Criança";
 function assentosLayout(){
-  // fileiras 1–11: 4 lugares (janela, corredor | corredor, janela); fileira 12: banheiro à esquerda + 45 e 46
+  // fileiras 1–11: 4 lugares (janela, corredor | corredor, janela); fileira 12: 45 e 46 à esquerda + banheiro à direita
   const out = [];
   for (let f = 1; f <= ONB_FILAS; f++) {
     const b = (f - 1) * 4;
     if (f < ONB_FILAS) out.push([b + 1, b + 2, "a", b + 3, b + 4]);
-    else out.push(["wc", "a", 45, 46]);
+    else out.push([45, 46, "a", "wc"]);
   }
   return out;
 }
@@ -1770,8 +1820,8 @@ $("bus").addEventListener("click", e => {
   const n = +b.dataset.as, x = ((onb && onb.assentos) || []).find(a => a.n === n && a.nome);
   if (!ehDirecao()) { toast(x ? `Lugar ${n}: ${x.nome} (${x.tipo === "Diretoria" ? "diretoria" : "criança"}).` : `Lugar ${n} está livre.`); return; }
   onbSel = n; $("asT").textContent = `Lugar ${n}`;
-  const fila = Math.ceil(n / 4), pos = n >= 45 ? (n === 46 ? "janela" : "corredor") : ([1, 0].includes(n % 4) ? "janela" : "corredor");
-  $("asSub").textContent = `Fileira ${n >= 45 ? 12 : fila} · ${pos} · lado ${n >= 45 || n % 4 === 3 || n % 4 === 0 ? "direito" : "esquerdo"}`;
+  const fila = Math.ceil(n / 4), pos = n >= 45 ? (n === 45 ? "janela" : "corredor") : ([1, 0].includes(n % 4) ? "janela" : "corredor");
+  $("asSub").textContent = `Fileira ${n >= 45 ? 12 : fila} · ${pos} · lado ${n < 45 && (n % 4 === 3 || n % 4 === 0) ? "direito" : "esquerdo"}`;
   $("asNome").value = x ? x.nome : "";
   document.querySelector(`input[name=asT][value="${x && x.tipo === "Diretoria" ? "Diretoria" : "Criança"}"]`).checked = true;
   $("asDel").hidden = !x; $("asSheetBg").hidden = false; document.body.style.overflow = "hidden"; setTimeout(() => $("asNome").focus(), 60);
