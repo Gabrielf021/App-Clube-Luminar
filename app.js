@@ -27,6 +27,10 @@ const cacheLer = a => { try { const v = localStorage.getItem("luminar_c_" + a); 
 const cacheGravar = (a, j) => { try { localStorage.setItem("luminar_c_" + a, JSON.stringify(j)); } catch (e) {} };
 const cacheLimpar = () => { try { Object.keys(localStorage).filter(k => k.indexOf("luminar_c_") === 0).forEach(k => localStorage.removeItem(k)); } catch (e) {} };
 let frescoProx = false;
+const REPETE_POST = { login: 1, lactea: 1, pushSub: 1 };
+const LEITURA_DE = { lancar: "pagamentos", camiseta: "camisetas", barraca: "barracas", ponto: "mapa", chamada: "unidade", refeicao: "cozinha", assento: "onibus" };
+const OCUPADO = /too many|invoked|tempor|rate|exceeded|ocupad|try again|Service|Servi[çc]o/i;
+function dispId(){ let d = store.get("luminar_disp"); if (!d) { d = Date.now().toString(36) + Math.random().toString(36).slice(2, 10); store.set("luminar_disp", d); } return d; }
 /* fila: o que foi feito sem sinal fica guardado no celular e vai sozinho quando a internet voltar */
 const FILA_ACOES = { lancar: 1, chamada: 1, ponto: 1, camiseta: 1, barraca: 1, refeicao: 1, assento: 1, sos: 1 };
 const filaLer = () => { try { return JSON.parse(localStorage.getItem("luminar_fila") || "[]"); } catch (e) { return []; } };
@@ -57,18 +61,29 @@ async function api(action, data, post){
   };
   if (filaOk && navigator.onLine === false) throw guardar();
   if (data && data.__daFila) { data = Object.assign({}, data); delete data.__daFila; }
-  let res;
-  try {
-    const base = action === "login" ? { action } : { action, tk: TK };
-    if (!post && frescoProx && action !== "login") { base.fresco = 1; frescoProx = false; }
-    if (post) {
-      res = await fetch(API, { method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body: JSON.stringify(Object.assign(base, data || {})) });
-    } else {
-      res = await fetch(API + "?" + new URLSearchParams(Object.assign(base, data || {})));
+  const base = action === "login" ? { action, disp: dispId() } : { action, tk: TK };
+  if (!post && frescoProx && action !== "login") { base.fresco = 1; frescoProx = false; }
+  // muita gente ao mesmo tempo: se o Google responder "ocupado", tenta de novo sozinho (sem duplicar gravações)
+  const tentativas = !post || data && data.uid || REPETE_POST[action] ? 3 : 1;
+  let j;
+  for (let t = 0; ; t++) {
+    let res, motivo = "";
+    try {
+      res = post ? await fetch(API, { method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body: JSON.stringify(Object.assign({}, base, data || {})) })
+                 : await fetch(API + "?" + new URLSearchParams(Object.assign({}, base, data || {})));
+    } catch (e) { motivo = "net"; }
+    if (!motivo) { try { j = await res.json(); } catch (e) { motivo = "bad"; } }
+    if (!motivo && j && !j.ok && OCUPADO.test(j.error || "")) motivo = "bad";
+    if (!motivo) break;
+    if (t + 1 >= (motivo === "net" ? Math.min(2, tentativas) : tentativas) || (motivo === "net" && navigator.onLine === false)) {
+      if (motivo === "net") { if (filaOk) throw guardar(); throw new ApiError("Sem conexão. Verifique a internet e tente de novo.", "net"); }
+      throw new ApiError("O servidor está ocupado agora. Tente de novo em alguns segundos.", "bad");
     }
-  } catch (e) { if (filaOk) throw guardar(); throw new ApiError("Sem conexão. Verifique a internet e tente de novo.", "net"); }
-  let j; try { j = await res.json(); } catch (e) { throw new ApiError("Resposta inesperada do Apps Script. Confira a implantação.", "bad"); }
+    await new Promise(r => setTimeout(r, 600 * 2 ** t + Math.random() * 600));
+  }
   if (!j.ok) { if (j.code === "pin" && TK) sairSessao("A sua sessão terminou. Digite o seu PIN de novo."); throw new ApiError(j.error || "Erro.", j.code); }
+  // a 1ª tentativa já tinha gravado (a resposta se perdeu): busca os dados atuais para a tela
+  if (j.repetido && LEITURA_DE[action]) { try { j = Object.assign({ linhas: [], cada: data && data.valor }, await api(LEITURA_DE[action])); } catch (e) {} }
   if (post) { Object.keys(loaded).forEach(k => { if (k !== view) delete loaded[k]; }); verChecado = 0; }
   if (cacheavel) cacheGravar(action, j);
   return j;
@@ -221,7 +236,7 @@ setInterval(async () => {
   if (!TK || document.hidden || travado || view === "mapa" || !VIEW_ACAO[view]) return;
   const antes = verServ, agora = await versaoServidor(true);
   if (antes && agora && agora !== antes) refresh();        // alguém mudou algo: atualiza a aba aberta
-}, 45000);
+}, 40000 + Math.floor(Math.random() * 15000));
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { saiuEm = Date.now(); return; }
   if (!TK) return;

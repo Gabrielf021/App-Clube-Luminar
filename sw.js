@@ -1,5 +1,5 @@
 // Luminar DSA — cache para abrir o app sem internet
-const CACHE = "luminar-v26";
+const CACHE = "luminar-v27";
 const TILES = "luminar-tiles-v1";
 const SHELL = ["./", "index.html", "app.js", "config.js", "logo.jpg", "icon-180.png", "icon-192.png", "icon-512.png", "manifest.webmanifest", "vendor/qrcode.js", "vendor/jsqr.js", "vendor/leaflet/leaflet.js", "vendor/leaflet-rotate/leaflet-rotate.js", "vendor/leaflet/leaflet.css"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
@@ -27,8 +27,13 @@ self.addEventListener("push", e => {
     try {
       const c = await caches.open("luminar-auth"), u = k => new URL(k, self.registration.scope).href;
       const tk = await (await c.match(u("tk-luminar"))).text(), api = await (await c.match(u("api-luminar"))).text();
-      const r = await fetch(api + "?" + new URLSearchParams({ action: "avisoPush", tk }));
-      const j = await r.json();
+      // todos recebem juntos: cada celular espera um pouco (0 a 4 s) para não chegar tudo no mesmo segundo
+      await new Promise(r => setTimeout(r, Math.random() * 4000));
+      let j = {};
+      for (let t = 0; t < 3; t++) {
+        try { j = await (await fetch(api + "?" + new URLSearchParams({ action: "avisoPush", tk }))).json(); if (j.ok) break; } catch (err) {}
+        await new Promise(r => setTimeout(r, 1500 + Math.random() * 1500));
+      }
       if (j.ok && j.aviso) { titulo = j.aviso.titulo || titulo; corpo = j.aviso.mensagem || corpo; }
     } catch (err) {}
     const sos = /SOS/.test(titulo);
