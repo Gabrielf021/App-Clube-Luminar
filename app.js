@@ -141,6 +141,14 @@ function go(v, opt){
   const tabV = document.querySelector(`.nav button[data-v="${v}"]`) ? v : "inicio";
   document.querySelectorAll(".nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.v === tabV));
   document.querySelectorAll(".view").forEach(s => s.hidden = s.id !== "v-" + v);
+  // transição: avançar desliza da direita, voltar da esquerda, trocar de aba sobe de leve
+  const el = $("v-" + v);
+  if (el && ant && ant !== v) {
+    const tr = "tr-" + (opt && opt.pop ? "volta" : aba ? "aba" : "vai");
+    el.classList.remove("tr-vai", "tr-volta", "tr-aba"); void el.offsetWidth; el.classList.add(tr);
+    el.addEventListener("animationend", () => el.classList.remove(tr), { once: true });
+    const t = $("title"); t.classList.remove("tr-tit"); void t.offsetWidth; t.classList.add("tr-tit");
+  }
   $("title").textContent = TITLES[v];
   window.scrollTo(0, 0);
   document.body.classList.toggle("no-scroll", v === "mapa");

@@ -667,6 +667,21 @@ body.navegando .sos-fab{bottom:calc(var(--safe-b) + 128px)}
 .bb-vs-acts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}.bb-vs-acts .btn{margin:0;padding:12px 6px;font-size:13px;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center}
 .btn.sec{background:var(--soft);color:var(--ink)}
 .lx-body a.bbref{color:#9a7b00;font-weight:700;text-decoration:underline;cursor:pointer}
+
+/* transições entre as telas */
+@keyframes trVai{from{opacity:0;transform:translateX(32px)}}
+@keyframes trVolta{from{opacity:0;transform:translateX(-32px)}}
+@keyframes trAba{from{opacity:0;transform:translateY(12px)}}
+@keyframes trFade{from{opacity:0}}
+.view.tr-vai{animation:trVai .28s cubic-bezier(.2,.8,.2,1)}
+.view.tr-volta{animation:trVolta .28s cubic-bezier(.2,.8,.2,1)}
+.view.tr-aba{animation:trAba .24s cubic-bezier(.2,.8,.2,1)}
+#v-mapa.tr-vai,#v-mapa.tr-volta,#v-mapa.tr-aba{animation:trFade .2s ease-out}
+#title.tr-tit{animation:trFade .25s ease-out}
+.sheet-bg{animation:trFade .2s ease-out}
+.tile,.atalho,.btn,.sos-card,.verso,.seat,.nav button{transition:transform .12s ease}
+.tile:active,.atalho:active,.btn:active,.sos-card:active,.verso:active,.seat:active{transform:scale(.97)}
+.nav button:active{transform:scale(.92)}
 </style>
 <section id="v-mapa" class="view" hidden>
   <div id="map" role="application" aria-label="Mapa do Parque do Peão"></div>
@@ -1287,6 +1302,6 @@ body.navegando .sos-fab{bottom:calc(var(--safe-b) + 128px)}
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn" hidden>Desfazer</button></div>
 
 <script src="config.js"></script>
-<script src="app.js?v=29"></script>
+<script src="app.js?v=30"></script>
 </body>
 </html>
