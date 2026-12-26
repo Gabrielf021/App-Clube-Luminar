@@ -1,5 +1,5 @@
 // Luminar DSA — cache para abrir o app sem internet
-const CACHE = "luminar-v30";
+const CACHE = "luminar-v31";
 const TILES = "luminar-tiles-v1";
 const BIBLIA = "luminar-biblia-v1";   // a Bíblia fica guardada entre as versões do app
 const SHELL = ["./", "index.html", "app.js", "config.js", "logo.jpg", "icon-180.png", "icon-192.png", "icon-512.png", "manifest.webmanifest", "vendor/qrcode.js", "vendor/jsqr.js", "vendor/leaflet/leaflet.js", "vendor/leaflet-rotate/leaflet-rotate.js", "vendor/leaflet/leaflet.css"];

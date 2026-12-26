@@ -14,14 +14,14 @@ let TK = (SES && SES.token) || "";
 store.del("luminar_pin");
 const perfil = () => (SES && SES.perfil) || "";
 const ehDirecao = () => perfil() === "Direção";
-const NAV = { "Direção": ["inicio", "lancar", "mapa", "camisetas", "barracas", "crachas"], "Diretoria": ["inicio", "unidade", "mapa", "evento", "cracha"], "Apoio": ["inicio", "cozinha", "mapa", "evento", "cracha"] };
-const PODE = { "Diretoria": ["biblia", "inicio", "unidade", "mapa", "evento", "cracha", "provas", "cozinha", "checklist", "avisos", "onibus"], "Apoio": ["biblia", "inicio", "cozinha", "mapa", "evento", "cracha", "checklist", "avisos", "onibus", "provas"] };
+const NAV = { "Direção": ["inicio", "mapa", "crachas", "menu"], "Diretoria": ["inicio", "mapa", "cracha", "menu"], "Apoio": ["inicio", "mapa", "cracha", "menu"] };
+const PODE = { "Diretoria": ["menu", "crono", "biblia", "inicio", "unidade", "mapa", "evento", "cracha", "provas", "cozinha", "checklist", "avisos", "onibus"], "Apoio": ["menu", "crono", "biblia", "inicio", "cozinha", "mapa", "evento", "cracha", "checklist", "avisos", "onibus", "provas"] };
 const pode = v => ehDirecao() || (PODE[perfil()] || []).includes(v);
 async function tkSW(t){ try { const c = await caches.open("luminar-auth"); const u = k => new URL(k, location.href).href; if (t) { await c.put(u("tk-luminar"), new Response(t)); await c.put(u("api-luminar"), new Response(API)); } else { await c.delete(u("tk-luminar")); } } catch (e) {} }
 
 class ApiError extends Error { constructor(m, code){ super(m); this.code = code; } }
 /* cache local: cada aba aparece na hora com os últimos dados e depois se atualiza */
-const CACHE_ACOES = ["onibus", "mapa", "inicio", "pagamentos", "painel", "camisetas", "barracas", "provas", "membros", "unidade", "evento", "cozinha", "checklist", "avisos"];
+const CACHE_ACOES = ["documentos", "onibus", "mapa", "inicio", "pagamentos", "painel", "camisetas", "barracas", "provas", "membros", "unidade", "evento", "cozinha", "checklist", "avisos"];
 let modoCache = false, avisouOffline = false;
 const cacheLer = a => { try { const v = localStorage.getItem("luminar_c_" + a); return v ? JSON.parse(v) : null; } catch (e) { return null; } };
 const cacheGravar = (a, j) => { try { localStorage.setItem("luminar_c_" + a, JSON.stringify(j)); } catch (e) {} };
@@ -32,7 +32,7 @@ const LEITURA_DE = { lancar: "pagamentos", camiseta: "camisetas", barraca: "barr
 const OCUPADO = /too many|invoked|tempor|rate|exceeded|ocupad|try again|Service|Servi[çc]o/i;
 function dispId(){ let d = store.get("luminar_disp"); if (!d) { d = Date.now().toString(36) + Math.random().toString(36).slice(2, 10); store.set("luminar_disp", d); } return d; }
 /* fila: o que foi feito sem sinal fica guardado no celular e vai sozinho quando a internet voltar */
-const FILA_ACOES = { lancar: 1, chamada: 1, ponto: 1, camiseta: 1, barraca: 1, refeicao: 1, assento: 1, sos: 1 };
+const FILA_ACOES = { documento: 1, lancar: 1, chamada: 1, ponto: 1, camiseta: 1, barraca: 1, refeicao: 1, assento: 1, sos: 1 };
 const filaLer = () => { try { return JSON.parse(localStorage.getItem("luminar_fila") || "[]"); } catch (e) { return []; } };
 const filaGravar = L => { try { localStorage.setItem("luminar_fila", JSON.stringify(L)); } catch (e) {} filaUI(); };
 const novoUid = () => Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
@@ -46,6 +46,7 @@ function rotuloFila(a, d){
   if (a === "refeicao") return "Cozinha";
   if (a === "assento") return `Ônibus · lugar ${d.assento}`;
   if (a === "sos") return "Pedido de ajuda (SOS)";
+  if (a === "documento") return `Documento · ${d.nome || ""}`;
   return a;
 }
 async function api(action, data, post){
@@ -124,7 +125,7 @@ $("gateForm").addEventListener("submit", async e => {
 $("logout").addEventListener("click", async () => { const b = $("logout"); b.disabled = true; await desativarPush(); store.del("luminar_bio"); b.disabled = false; sairSessao("Digite o seu PIN pessoal para entrar."); });
 
 /* ---------- navegação ---------- */
-const TITLES = { biblia:"Bíblia", onibus:"Ônibus", inicio:"Início", lancar:"Pagamentos", painel:"Painel do Campori", camisetas:"Camisetas", barracas:"Barracas", crachas:"Crachás", provas:"Provas DSA", mapa:"Mapa do Parque", unidade:"Minha unidade", evento:"Campori DSA", cozinha:"Cozinha", checklist:"O que levar", avisos:"Avisos", acessos:"Acessos", cracha:"Meu crachá" };
+const TITLES = { menu:"Menu", crono:"Cronograma", panorama:"Panorama", pndet:"Detalhes", docs:"Documentos", biblia:"Bíblia", onibus:"Ônibus", inicio:"Início", lancar:"Lançamentos", painel:"Financeiro", camisetas:"Camisetas", barracas:"Barracas", crachas:"Crachás", provas:"Provas DSA", mapa:"Mapa do Parque", unidade:"Minha unidade", evento:"Campori DSA", cozinha:"Cozinha", checklist:"O que levar", avisos:"Avisos", acessos:"Acessos", cracha:"Meu crachá" };
 let view = "inicio";
 const loaded = {};
 let pilha = [];
@@ -138,7 +139,7 @@ function go(v, opt){
   }
   $("voltar").hidden = aba; $("logoTop").hidden = !aba;
   view = v;
-  const tabV = document.querySelector(`.nav button[data-v="${v}"]`) ? v : "inicio";
+  const tabV = aba ? v : "menu";
   document.querySelectorAll(".nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.v === tabV));
   document.querySelectorAll(".view").forEach(s => s.hidden = s.id !== "v-" + v);
   // transição: avançar desliza da direita, voltar da esquerda, trocar de aba sobe de leve
@@ -172,9 +173,13 @@ $("voltar").addEventListener("click", voltar);
   document.addEventListener("touchstart", e => { const t = e.touches[0]; ok = !$("voltar").hidden && t.clientX < 28 && instalado; x0 = t.clientX; y0 = t.clientY; }, { passive: true });
   document.addEventListener("touchend", e => { if (!ok) return; ok = false; const t = e.changedTouches[0]; if (t.clientX - x0 > 70 && Math.abs(t.clientY - y0) < 60) voltar(); }, { passive: true });
 })();
-const VIEW_ACAO = { onibus: "onibus", mapa: "mapa", inicio: "inicio", lancar: "pagamentos", painel: "painel", camisetas: "camisetas", barracas: "barracas", provas: "provas", crachas: "membros", unidade: "unidade", evento: "evento", cozinha: "cozinha", checklist: "checklist", avisos: "avisos" };
+const VIEW_ACAO = { crono: "inicio", onibus: "onibus", mapa: "mapa", inicio: "inicio", lancar: "pagamentos", painel: "painel", camisetas: "camisetas", barracas: "barracas", provas: "provas", crachas: "membros", unidade: "unidade", evento: "evento", cozinha: "cozinha", checklist: "checklist", avisos: "avisos" };
 function carregarView(v){
-  if (v === "inicio") return loadInicio();
+  if (v === "inicio" || v === "crono") return loadInicio();
+  if (v === "menu") return loadMenu();
+  if (v === "panorama") return loadPanorama();
+  if (v === "pndet") return loadPnDet();
+  if (v === "docs") return loadDocs();
   if (v === "onibus") return loadOnibus();
   if (v === "biblia") return loadBiblia();
   if (v === "lancar") return loadLanc();
@@ -495,22 +500,10 @@ async function loadInicio(){
     const mo = mochila(); $("tMoc").textContent = mo.t ? `${mo.n}/${mo.t}` : "–"; $("tMocB").style.width = (mo.t ? mo.n / mo.t * 100 : 0) + "%"; $("tMocF").textContent = mo.t ? (mo.n === mo.t ? "Tudo pronto" : "itens prontos") : "Toque para ver a lista";
     const u = j.unidade; $("tUnL").textContent = u ? u.unidade : "Minha unidade";
     $("tUnQ").textContent = u ? `${u.quitados}/${u.total}` : "–"; $("tUnF").textContent = u ? `quitados · ${u.camisetas} com camiseta · ${u.barracas} com barraca` : "Sem unidade na aba App Membros";
-  } else {
-  const p = j.pagamentos || {}, meta = num(p.meta), pago = num(p.pago), pct = meta ? pago / meta * 100 : 0;
-  $("tPago").textContent = pago >= 1000 ? "R$ " + (pago/1000).toLocaleString("pt-BR",{maximumFractionDigits:1}) + " mil" : brl(pago); $("tBar").style.width = Math.min(100, pct) + "%";
-  $("tPct").textContent = pct.toLocaleString("pt-BR", { maximumFractionDigits: 0 }) + "% da meta";
-  $("tSem").textContent = p.semPagamento ?? "–"; $("tSemT").className = "tile" + (p.semPagamento > 0 ? " warn" : " good");
-  $("tQuit").textContent = (p.quitados || "0") + " já quitaram";
-  const c = j.camisetas;
-  $("tCam").textContent = c ? `${c.pagos}/${c.total}` : "–"; $("tCamF").textContent = c ? `${c.total - c.pagos} pendentes` : "Sem dados";
-  $("tCamT").className = "tile" + (c && c.pagos === c.total ? " good" : "");
-  const b = j.barracas;
-  $("tBarr").textContent = b ? b.semBarraca : "–";
-  $("tBarF").textContent = b ? (b.pendencias ? `${b.pendencias} barraca${b.pendencias > 1 ? "s" : ""} com pendência` : "Todas as barracas completas") : "Sem dados";
-  $("tBarT").className = "tile" + (b && b.semBarraca === 0 ? " good" : b && b.semBarraca > 0 ? " warn" : "");
   }
   const sorted = crono.filter(x => x.data).sort((a, b) => (a.data + (a.hora || "")).localeCompare(b.data + (b.hora || ""))).concat(crono.filter(x => !x.data));
   cronoOrd = sorted; presencaInicio();
+  $("iNext").insertAdjacentHTML("beforeend", `<button type="button" class="lembrar ver" style="grid-column:1/-1" data-ir="crono">Ver o cronograma completo ›</button>`);
   if (nx && ehDirecao()) $("iNext").insertAdjacentHTML("beforeend", `<button type="button" class="lembrar" style="grid-column:1/-1" data-lembrar="${sorted.indexOf(nx)}">🔔 Mandar lembrete para todos</button>`);
   let nowSet = false;
   $("iTl").innerHTML = sorted.map(x => {
@@ -523,6 +516,7 @@ async function loadInicio(){
   }).join("") || '<li><span></span><span></span><span class="tx">Nada no cronograma ainda.</span></li>';
 }
 document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => go(b.dataset.go)));
+document.addEventListener("click", e => { const b = e.target.closest("[data-ir]"); if (b && TK && !travado) go(b.dataset.ir); });
 
 /* ---------- BARRACAS ---------- */
 const MASC = ["trovão azul","escorpião"];
@@ -1317,15 +1311,13 @@ function aplicarPerfil(){
   const p = perfil() || "Diretoria", nav = NAV[p] || NAV.Diretoria;
   document.querySelectorAll(".nav button").forEach(b => { b.hidden = !nav.includes(b.dataset.v); });
   document.querySelector(".nav").style.gridTemplateColumns = `repeat(${nav.length},minmax(0,1fr))`;
-  $("iDir").hidden = !ehDirecao(); $("iEq").hidden = ehDirecao();
+  $("iEq").hidden = ehDirecao();
   $("iEqUn").hidden = p === "Apoio";
   $("mpAdd").hidden = !ehDirecao();
   $("avForm").hidden = !ehDirecao();
-  $("iAtalhos").innerHTML = (ATALHOS[p] || []).map(k => `<button type="button" class="atalho" data-go="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>${ATALHO_NOME[k]}</button>`).join("");
   TITLES.unidade = ehDirecao() ? "Unidades" : "Minha unidade";
   if (SES) $("contaBtn").setAttribute("aria-label", `Minha conta: ${SES.nome}`);
 }
-$("iAtalhos").addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
 const primeiro = n => String(n || "").trim().split(/\s+/)[0] || "";
 
 /* ---------- AVISO NA TELA INICIAL ---------- */
@@ -2084,6 +2076,432 @@ $("lxBody").addEventListener("click", async e => {
   const [livro, c, v] = a.dataset.bbref.split("|"); const b = bbAcharLivro(livro); if (b < 0) return;
   $("lx").hidden = true; document.body.style.overflow = "";
   bbAbrir(b, Math.min(+c, bbLivro(b)[3].length) - 1, +v);
+});
+
+/* ---------- MENU: tela central com todas as funções ---------- */
+const SVGI = (d, s) => `<svg width="${s || 24}" height="${s || 24}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const MI = Object.assign({}, ICON, {
+  crono: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h3M8 17h6"/>',
+  mapa: '<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/>',
+  barracas: '<path d="M12 3L2 20h20L12 3z"/><path d="M12 3v17"/><path d="M12 20l-4-7"/>',
+  crachas: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 3v3h6V3"/><circle cx="12" cy="11" r="2.5"/><path d="M8 17c.6-1.8 2-2.7 4-2.7s3.4.9 4 2.7"/>',
+  lancar: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M7 15h4"/>',
+  painel: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  camisetas: '<path d="M8 3l-5 3 2 5 3-1v11h8V10l3 1 2-5-5-3c-.5 1.7-2 3-4 3s-3.5-1.3-4-3z"/>',
+  panorama: '<circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 4"/>',
+  docs: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8.5 15l2 2 4-4"/>',
+  plano: '<path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H19v17H7.5A2.5 2.5 0 0 0 5 21.5z"/><path d="M9 9l2 2 4-4"/>',
+  lactea: '<ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-25 12 12)"/><circle cx="12" cy="12" r="2"/>',
+  presenca: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5 1.6 0 3 .5 4.1 1.4"/><path d="M15 17l2 2 4-4"/>',
+  busca: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>'
+});
+const MN_COR = { campori: "#FFFFFF", pessoas: "#6CB8FF", fe: "#B9A3FF", gestao: "#5ED3A8" };
+const MN_ITENS = [
+  { k: "crono", nome: "Cronograma", cat: "campori", pal: "agenda datas compromissos reunião calendário" },
+  { k: "evento", nome: "Evento", cat: "campori", pal: "programação campori horários" },
+  { k: "provas", nome: "Provas", cat: "campori", pal: "dsa ensaio responsáveis portas" },
+  { k: "mapa", nome: "Mapa", cat: "campori", pal: "parque peão rota localização gps" },
+  { k: "onibus", nome: "Ônibus", cat: "campori", pal: "lugares assentos viagem banco" },
+  { k: "barracas", nome: "Barracas", cat: "campori", pal: "barraca dormir acampamento" },
+  { k: "cozinha", nome: "Cozinha", cat: "campori", pal: "refeição cardápio comida almoço jantar restrição" },
+  { k: "checklist", nome: "Checklist", cat: "campori", pal: "mochila o que levar lista bagagem" },
+  { k: "unidade", nome: "Presença", nomeEq: "Unidade", cat: "pessoas", pal: "chamada unidade presença desbravadores" },
+  { k: "crachas", nome: "Crachás", cat: "pessoas", pal: "credencial qr foto membros" },
+  { k: "cracha", nome: "Crachá", cat: "pessoas", pal: "credencial qr meu crachá" },
+  { k: "docs", nome: "Documentos", cat: "pessoas", pal: "autorização pais ficha saúde médica" },
+  { k: "acessos", nome: "Acessos", cat: "pessoas", pal: "pin perfil login usuários" },
+  { k: "avisos", nome: "Avisos", cat: "pessoas", pal: "notificação push mensagem lembrete" },
+  { k: "biblia", nome: "Bíblia", cat: "fe", pal: "versículo leitura almeida josué" },
+  { k: "plano", nome: "Plano", cat: "fe", pal: "leitura josué plano diário" },
+  { k: "lactea", nome: "Lactea", cat: "fe", pal: "ia inteligência artificial perguntar ajuda" },
+  { k: "lancar", nome: "Lançamentos", cat: "gestao", pal: "pagamento pix lançar dinheiro parcela" },
+  { k: "painel", nome: "Financeiro", cat: "gestao", pal: "painel arrecadação meta pagamentos devedores" },
+  { k: "camisetas", nome: "Camisetas", cat: "gestao", pal: "camiseta tamanho uniforme" },
+  { k: "panorama", nome: "Panorama", cat: "gestao", pal: "dashboard resumo geral indicadores prontidão" }
+];
+const MN_CATS = [["campori", "Campori"], ["pessoas", "Pessoas"], ["fe", "Fé"], ["gestao", "Gestão"]];
+const MN_AT = { "Direção": ["panorama", "lancar", "unidade", "biblia"], "Diretoria": ["unidade", "biblia", "checklist", "evento"], "Apoio": ["cozinha", "biblia", "checklist", "evento"] };
+const MN_ACOES = [
+  { t: "Marcar lugar no ônibus", sub: "Ação rápida · só a direção", k: "onibus", ir: "onibus", pal: "onibus ônibus lugar assento marcar", dir: 1 },
+  { t: "Procurar pessoa no ônibus", sub: "Ação rápida · ex.: Ana", k: "busca", ir: "onibusBusca", pal: "onibus ônibus procurar pessoa onde senta" },
+  { t: "Mandar aviso para todos", sub: "Ação rápida · notificação no celular", k: "avisos", ir: "avisos", pal: "aviso mandar notificar push lembrete", dir: 1 },
+  { t: "Lançar um pagamento", sub: "Ação rápida · Pix recebido", k: "lancar", ir: "lancar", pal: "lançar pagamento pix", dir: 1 },
+  { t: "Fazer a chamada", sub: "Ação rápida · presença da unidade", k: "presenca", ir: "unidade", pal: "chamada presença" },
+  { t: "Pedir ajuda (SOS)", sub: "Avisa a direção na hora", k: "avisos", ir: "sos", pal: "sos ajuda emergência socorro perdido" },
+  { t: "Marcar autorização ou ficha", sub: "Documentos obrigatórios", k: "docs", ir: "docs", pal: "autorização ficha saúde documento", dir: 1 }
+];
+const mnPode = it => it.k === "plano" || it.k === "lactea" ? true : it.k === "cracha" ? !ehDirecao() && pode("cracha") : it.k === "crachas" ? ehDirecao() : pode(it.k);
+const mnNome = it => !ehDirecao() && it.nomeEq ? it.nomeEq : it.nome;
+function mnMeta(k){
+  try {
+    if (k === "onibus") { const o = cacheLer("onibus"); if (!o) return ""; const n = (o.assentos || []).filter(x => x.nome).length; if (ehDirecao()) return `${n}/46`; const eu = (o.assentos || []).find(x => normTxt(x.nome) === normTxt(SES && SES.nome)); return eu ? `lugar ${eu.n}` : ""; }
+    if (k === "crono") { const c = (cacheLer("inicio") || {}).cronograma || []; const n = c.filter(x => x.data && x.data >= today()).length; return n ? `${n} próximo${n > 1 ? "s" : ""}` : ""; }
+    if (k === "plano") { const t = bbPlanoTexto(); return t.hoje ? `Josué ${t.hoje[0]}` : ""; }
+    if (k === "barracas") { const b = (cacheLer("inicio") || {}).barracas; return b ? `${b.semBarraca} sem` : ""; }
+    if (k === "checklist") { const mo = mochila(); return mo.t ? `${mo.n} de ${mo.t}` : ""; }
+    if (k === "lactea") return "IA";
+    if (k === "panorama") return "geral";
+    if (k === "docs") { const d = (cacheLer("documentos") || {}).docs; if (!d) return ""; const n = d.filter(x => docPend(x)).length; return n ? `${n} pend.` : "em dia"; }
+    if (k === "unidade" && ehDirecao()) { const u = cacheLer("unidade"); const r = u && u.resumoChamada; if (!r) return ""; const f = r.filter(x => x.presentes != null); return f.length ? `${f.reduce((a, x) => a + x.presentes, 0)}/${f.reduce((a, x) => a + x.total, 0)}` : ""; }
+    if (k === "acessos") { const a = cacheLer("acessos"); return a && a.acessos ? String(a.acessos.length) : ""; }
+  } catch (e) {}
+  return "";
+}
+function mnTile(it, extraCls){
+  const cor = MN_COR[it.cat], m = mnMeta(it.k);
+  return `<button type="button" data-mn="${it.k}"><span class="c" style="background:${cor};box-shadow:0 6px 16px ${cor}40">${SVGI(MI[it.k] || MI.busca, 23)}</span><b>${esc(mnNome(it))}</b>${m ? `<small>${esc(m)}</small>` : ""}</button>`;
+}
+function loadMenu(){
+  const p = perfil() || "Diretoria";
+  $("mnNome").textContent = SES ? primeiro(SES.nome) || "Menu" : "Menu";
+  $("mnSub").textContent = SES ? [SES.cargo, SES.unidade].filter(Boolean).join(" · ") : "";
+  $("mnPf").textContent = p;
+  const at = (MN_AT[p] || MN_AT.Diretoria).map(k => MN_ITENS.find(i => i.k === k)).filter(i => i && mnPode(i));
+  $("mnAt").innerHTML = at.map(it => { const m = mnMeta(it.k); return `<button type="button" data-mn="${it.k}"><span class="c">${SVGI(MI[it.k], 26)}</span><b>${esc(mnNome(it))}</b>${m ? `<small>${esc(m)}</small>` : ""}</button>`; }).join("");
+  $("mnBlocos").innerHTML = MN_CATS.map(([c, nome]) => {
+    const L = MN_ITENS.filter(i => i.cat === c && mnPode(i)); if (!L.length) return "";
+    return `<section class="mn-b" aria-label="${nome}"><div class="mn-bh"><i style="background:${MN_COR[c]}"></i><h2>${nome}</h2><span>${L.length} ${L.length > 1 ? "funções" : "função"}</span></div><div class="mn-g">${L.map(i => mnTile(i)).join("")}</div></section>`;
+  }).join("");
+  mnRecentes(); mnBuscar();
+}
+const mnRecLer = () => { try { return JSON.parse(store.get("luminar_mn_rec") || "[]"); } catch (e) { return []; } };
+function mnRecentes(){ const r = mnRecLer(); $("mnRecS").hidden = !r.length; $("mnRec").innerHTML = r.map(t => `<button type="button" data-mnq="${esc(t)}">${esc(t)}</button>`).join(""); }
+function mnGuardar(q){ q = String(q || "").trim(); if (q.length < 2) return; const r = mnRecLer().filter(x => normTxt(x) !== normTxt(q)); r.unshift(q); store.set("luminar_mn_rec", JSON.stringify(r.slice(0, 5))); }
+const mnMarca = (t, q) => { const n = normTxt(t), i = q ? n.indexOf(q) : -1; return i < 0 ? esc(t) : esc(t.slice(0, i)) + "<mark>" + esc(t.slice(i, i + q.length)) + "</mark>" + esc(t.slice(i + q.length)); };
+let mnBbPedido = false;
+function mnBuscar(){
+  const raw = $("mnQ").value, q = normTxt(raw).trim();
+  $("mnQx").hidden = !raw; $("mnBusca").hidden = !q; $("mnTudo").hidden = !!q;
+  if (!q) return;
+  const res = [];
+  if (typeof BB !== "undefined" && BB) { const r = bbParseRef(raw); if (r) res.push({ html: `<button type="button" data-mnbb="${r.b}.${r.c}.${r.v}"><span class="c">${SVGI(MI.biblia, 21)}</span><span class="t"><b>Abrir ${esc(bbLivro(r.b)[1])} ${r.c + 1}${r.v ? ":" + r.v : ""}</b><small>Bíblia · funciona sem internet</small></span><span class="ar">›</span></button>` }); }
+  else if (/\d/.test(raw) && !mnBbPedido) { mnBbPedido = true; bbCarregar().then(() => { if (view === "menu") mnBuscar(); }).catch(() => {}); }
+  MN_ITENS.filter(mnPode).forEach(it => { const nm = mnNome(it), alvo = normTxt(nm + " " + it.pal); if (alvo.includes(q) || q.split(/\s+/).every(w => alvo.includes(w))) res.push({ pr: normTxt(nm).startsWith(q) ? 0 : 1, html: `<button type="button" data-mn="${it.k}"><span class="c" style="background:${MN_COR[it.cat]}">${SVGI(MI[it.k], 21)}</span><span class="t"><b>${mnMarca(nm, q)}</b><small>${MN_CATS.find(c => c[0] === it.cat)[1]}${mnMeta(it.k) ? " · " + esc(mnMeta(it.k)) : ""}</small></span><span class="ar">›</span></button>` }); });
+  MN_ACOES.filter(a => (!a.dir || ehDirecao()) && (a.ir === "sos" || a.ir === "onibusBusca" ? pode("onibus") || a.ir === "sos" : pode(a.ir))).forEach(a => { const alvo = normTxt(a.t + " " + a.pal); if (q.split(/\s+/).every(w => alvo.includes(w))) res.push({ pr: 2, html: `<button type="button" data-mnacao="${a.ir}"><span class="c">${SVGI(MI[a.k], 21)}</span><span class="t"><b>${mnMarca(a.t, q)}</b><small>${esc(a.sub)}</small></span><span class="ar">›</span></button>` }); });
+  res.sort((a, b) => (a.pr ?? -1) - (b.pr ?? -1));
+  $("mnBuscaN").textContent = res.length ? `${res.length} resultado${res.length > 1 ? "s" : ""}` : "";
+  $("mnRes").innerHTML = res.length ? res.map(r => `<li>${r.html}</li>`).join("") : `<li><p class="mn-vz">Nada encontrado para “${esc(raw.trim())}”. Tente outra palavra, como “ônibus” ou “presença”.</p></li>`;
+}
+function mnAbrir(k){
+  if (k === "lactea") { lxOpen(); return; }
+  if (k === "plano") { const t = bbPlanoTexto(); bbCarregar().then(() => { const b = BB.livros.findIndex(x => x[0] === "JOS"); bbAbrir(b, (t.ler || 1) - 1, 0); }).catch(() => go("biblia")); return; }
+  go(k);
+}
+$("mnQ").addEventListener("input", mnBuscar);
+$("mnQ").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); mnGuardar($("mnQ").value); const b = $("mnRes").querySelector("button"); if (b) b.click(); } });
+$("mnQx").addEventListener("click", () => { $("mnQ").value = ""; mnBuscar(); $("mnQ").focus(); });
+$("v-menu").addEventListener("click", e => {
+  const r = e.target.closest("[data-mnq]"); if (r) { $("mnQ").value = r.dataset.mnq; mnBuscar(); return; }
+  const fromBusca = !!e.target.closest("#mnRes"); if (fromBusca) mnGuardar($("mnQ").value);
+  const b = e.target.closest("[data-mn]"); if (b) { mnAbrir(b.dataset.mn); return; }
+  const bb = e.target.closest("[data-mnbb]"); if (bb) { const [x, c, v] = bb.dataset.mnbb.split(".").map(Number); bbAbrir(x, c, v); return; }
+  const a = e.target.closest("[data-mnacao]"); if (!a) return;
+  const ir = a.dataset.mnacao;
+  if (ir === "sos") abrirSos();
+  else if (ir === "onibusBusca") { go("onibus"); setTimeout(() => $("onbQ").focus(), 350); }
+  else go(ir);
+});
+
+/* ---------- PANORAMA (direção): visão geral, Lactea, previsão, documentos e modo Dia do Campori ---------- */
+const PN_ACOES = ["inicio", "painel", "pagamentos", "camisetas", "barracas", "onibus", "provas", "unidade", "documentos", "avisos", "cozinha", "evento"];
+let PN = {}, pnAba = "geral", pnPrevia = false, pnSeq = 0, pnPronto = false;
+const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
+const docPend = x => (/desbrav/i.test(x.categoria || "") && !x.autorizacao) || !x.ficha;
+function pnAnel(p, cor, tam, esp, txt, fs){
+  p = Math.max(0, Math.min(100, Math.round(p || 0)));
+  return `<div class="pn-anel" style="width:${tam}px;height:${tam}px"><svg width="${tam}" height="${tam}" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.9" fill="none" stroke="rgba(255,255,255,.10)" stroke-width="${esp}"/><circle cx="18" cy="18" r="15.9" fill="none" stroke="${cor}" stroke-width="${esp}" stroke-linecap="round" stroke-dasharray="${p} 100" transform="rotate(-90 18 18)"/></svg>${txt ? `<span style="font-size:${fs || 13}px">${p}%</span>` : ""}</div>`;
+}
+const pnData = s => { s = String(s || "").trim(); let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return new Date(+m[1], +m[2] - 1, +m[3]); m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); if (m) return new Date(+m[3] < 100 ? 2000 + +m[3] : +m[3], +m[2] - 1, +m[1]); return null; };
+async function pnBuscar(forcar){
+  const seq = ++pnSeq;
+  PN_ACOES.forEach(a => { const c = cacheLer(a); if (c) PN[a] = c; });
+  const temCache = PN_ACOES.some(a => PN[a]);
+  if (temCache) pnDesenhar();
+  const v = await versaoServidor(forcar), m = cacheMeta("panorama");
+  if (!forcar && temCache && v && m && m.v === v && Date.now() - m.t < CACHE_MAX && PN_ACOES.every(a => PN[a])) { if (!pnPronto) { pnPronto = true; if (view === "panorama") pnDesenhar(); } return; }
+  const r = await Promise.allSettled(PN_ACOES.map(a => api(a)));
+  if (seq !== pnSeq) return;
+  let falhou = 0;
+  r.forEach((x, i) => { if (x.status === "fulfilled") PN[PN_ACOES[i]] = x.value; else falhou++; });
+  if (!falhou && v) cacheMetaGravar("panorama", v);
+  pnPronto = true;
+  if (view === "panorama") pnDesenhar();
+  if (falhou === r.length) { const e = r[0].reason; if (e && e.code !== "pin") toast(temCache ? "Sem internet: mostrando os últimos dados salvos." : e.message, !temCache); }
+}
+async function loadPanorama(){ if (!ehDirecao()) { go("inicio"); return; } await pnBuscar(frescoProx); }
+function pnSaida(){
+  const c = ((PN.inicio || {}).cronograma || []), s = c.find(x => x.tipo === "Saída" && x.data);
+  return s ? { data: s.data, hora: s.hora || "", dt: toDate(s.data, s.hora) } : null;
+}
+function pnFimEvento(sa){
+  const ev = ((PN.evento || {}).itens || []).map(x => x.data).filter(Boolean).sort();
+  if (ev.length) return ev[ev.length - 1];
+  if (!sa) return null; const d = toDate(sa.data); d.setDate(d.getDate() + 6); return d.toISOString().slice(0, 10);
+}
+const pnModoCampori = () => { const sa = pnSaida(); if (!sa) return false; const h = today(), fim = pnFimEvento(sa); return h >= sa.data && (!fim || h <= fim); };
+function pnCalc(){
+  const P = PN.painel || {}, st = (P.situacao || []), tot = st.filter(x => COLS[x.nome]).reduce((a, x) => a + num(x.total), 0);
+  const q = st.filter(x => /quitado|isento/i.test(x.nome)).reduce((a, x) => a + num(x.total), 0);
+  const meta = num(P.meta), pago = num(P.pago);
+  const cam = (PN.camisetas || {}).pessoas || [], camP = cam.filter(camPaga).length;
+  const B = PN.barracas || {}, ocup = new Set(); (B.barracas || []).filter(x => x.uso !== "Reservada").forEach(x => (x.ocupantes || []).forEach(n => ocup.add(n)));
+  const bp = B.pessoas || [], semB = bp.filter(p => !ocup.has(p.nome));
+  const O = PN.onibus || {}, asn = (O.assentos || []).filter(x => x.nome), naoOnib = (O.pessoas || []).filter(p => !asn.some(a => normTxt(a.nome) === normTxt(p.nome)));
+  const pv = ((PN.provas || {}).itens || []).filter(x => /^prova/i.test(x.tipo)), pvOk = pv.filter(x => (x.responsaveis || []).length);
+  const D = (PN.documentos || {}).docs || [], des = D.filter(x => /desbrav/i.test(x.categoria || "")), aut = des.filter(x => x.autorizacao).length, fic = D.filter(x => x.ficha).length;
+  const R = (PN.unidade || {}).resumoChamada || [];
+  const sa = pnSaida(), dias = sa ? Math.max(0, Math.ceil((sa.dt - new Date()) / 864e5)) : null;
+  // arrecadação: semanas acumuladas a partir dos lançamentos; previsão no ritmo das últimas 4 semanas
+  const L = ((PN.pagamentos || {}).lancamentos || []).map(r => ({ d: pnData(r.data), v: num(r.valor) })).filter(x => x.d && x.v > 0);
+  const hoje = new Date(); hoje.setHours(23, 59, 59);
+  const semanas = [];
+  for (let i = 8; i >= 0; i--) { const lim = new Date(hoje - i * 7 * 864e5); semanas.push(L.filter(x => x.d > lim).reduce((a, x) => a + x.v, 0)); }
+  const serie = semanas.map(s => meta ? Math.max(0, (pago - s) / meta * 100) : 0);
+  const ult4 = L.filter(x => x.d > new Date(hoje - 28 * 864e5)).reduce((a, x) => a + x.v, 0) / 4;
+  const sem = dias != null ? dias / 7 : 0;
+  const prev = meta ? Math.min(150, (pago + ult4 * sem) / meta * 100) : 0;
+  const precisa = meta && sem > 0 ? Math.max(0, (meta - pago) / meta * 100 / sem) : 0;
+  const ind = { arrec: pct(pago, meta), quit: pct(q, tot), cam: pct(camP, cam.length), barr: pct(bp.length - semB.length, bp.length), onib: pct(asn.length, Math.min(46, (O.pessoas || []).length || 46)), aut: pct(aut, des.length), fic: pct(fic, D.length), prov: pct(pvOk.length, pv.length) };
+  const vals = [["arrec", meta], ["quit", tot], ["cam", cam.length], ["barr", bp.length], ["onib", (O.pessoas || []).length], ["aut", des.length], ["fic", D.length], ["prov", pv.length]].filter(x => x[1]).map(x => ind[x[0]]);
+  const prontidao = vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : 0;
+  return { meta, pago, tot, q, cam, camP, bp, semB, asn, naoOnib, pv, pvOk, D, des, aut, fic, R, sa, dias, serie, prev, precisa, ind, prontidao, semPag: P.semPagamento || [] };
+}
+function pnHistorico(p){
+  let h = {}; try { h = JSON.parse(store.get("luminar_pn_hist") || "{}"); } catch (e) {}
+  h[today()] = p; const ks = Object.keys(h).sort(); ks.slice(0, Math.max(0, ks.length - 21)).forEach(k => delete h[k]);
+  store.set("luminar_pn_hist", JSON.stringify(h));
+  const lim = new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10), ant = Object.keys(h).sort().filter(k => k <= lim).pop();
+  return ant != null ? p - h[ant] : null;
+}
+/* pontos de atenção: regras na hora; a Lactea reescreve e ordena quando os dados mudam */
+function pnRegras(C, evento){
+  const P = [];
+  const urg = C.dias != null && C.dias <= 21;
+  if (evento) {
+    (C.R || []).filter(x => x.presentes == null).forEach(x => P.push({ nivel: "alto", titulo: `${x.unidade} não fez a chamada`, texto: "As outras unidades já podem conferir a presença.", acao: "unidade" }));
+    const hoje = today(), agora = new Date(), ev = ((PN.evento || {}).itens || []).filter(x => x.data === hoje && x.hora).map(x => ({ x, dt: toDate(x.data, x.hora) })).filter(o => o.dt > agora).sort((a, b) => a.dt - b.dt)[0];
+    if (ev) { const min = Math.round((ev.dt - agora) / 60000); if (min <= 120) P.push({ nivel: "medio", titulo: `${ev.x.atividade} às ${ev.x.hora.replace(":", "h")}`, texto: `Começa em ${min < 60 ? min + " min" : Math.round(min / 60) + "h"}${ev.x.local ? " · " + ev.x.local : ""}.`, acao: "evento" }); }
+    return P;
+  }
+  if (C.semPag.length) P.push({ nivel: urg ? "alto" : "medio", titulo: `${C.semPag.length} sem nenhum pagamento`, texto: `Ainda não começaram a pagar${C.dias != null ? `, e faltam ${C.dias} dias` : ""}. Vale mandar um lembrete.`, acao: "painel" });
+  const fa = C.des.length - C.aut; if (fa > 0) P.push({ nivel: "alto", titulo: `${fa} autorização${fa > 1 ? "ões" : ""} dos pais faltando`, texto: "Sem autorização a criança não embarca.", acao: "docs" });
+  if (C.meta && C.prev < 100 && C.dias) P.push({ nivel: "medio", titulo: "Meta abaixo do ritmo", texto: `No ritmo atual a arrecadação chega a ${Math.round(C.prev)}% na saída.`, acao: "prev" });
+  const ff = C.D.length - C.fic; if (ff > 0) P.push({ nivel: "medio", titulo: `${ff} ficha${ff > 1 ? "s" : ""} de saúde faltando`, texto: "Peça a ficha preenchida antes da viagem.", acao: "docs" });
+  if (C.semB.length) P.push({ nivel: "medio", titulo: `${C.semB.length} pessoa${C.semB.length > 1 ? "s" : ""} sem barraca`, texto: "Feche as barracas antes da última reunião.", acao: "barracas" });
+  if (C.naoOnib.length && C.asn.length) P.push({ nivel: "medio", titulo: `${C.naoOnib.length} sem lugar no ônibus`, texto: `${46 - C.asn.length} lugares ainda livres.`, acao: "onibus" });
+  const sc = (C.R || []).filter(x => x.presentes == null); if (sc.length && sc.length < (C.R || []).length) P.push({ nivel: "medio", titulo: `${sc.map(x => x.unidade).join(", ")} sem chamada`, texto: "Única(s) unidade(s) sem presença no último encontro.", acao: "unidade" });
+  const cp = C.cam.length - C.camP; if (cp > 0) P.push({ nivel: "baixo", titulo: `${cp} camiseta${cp > 1 ? "s" : ""} sem pagamento`, texto: "Confira antes de retirar na fábrica.", acao: "camisetas" });
+  const ps = C.pv.length - C.pvOk.length; if (ps > 0) P.push({ nivel: "baixo", titulo: `${ps} prova${ps > 1 ? "s" : ""} sem responsável`, texto: "Defina quem cuida de cada prova.", acao: "provas" });
+  const ord = { alto: 0, medio: 1, baixo: 2 }; return P.sort((a, b) => ord[a.nivel] - ord[b.nivel]);
+}
+const PN_ACAO_TXT = { painel: "Ver quem falta", docs: "Ver quem falta", prev: "Ver previsão", barracas: "Ver quem falta", onibus: "Abrir ônibus", unidade: "Ver presença", camisetas: "Ver camisetas", provas: "Ver provas", evento: "Ver programação", avisos: "Mandar aviso" };
+const PN_COR = { alto: "#e5484d", medio: "#ffb020", baixo: "#6CB8FF" };
+let pnLxBusy = false;
+function pnResumo(C, evento){
+  if (evento) return `Modo Dia do Campori. Hoje ${today()}. Chamada: ${(C.R || []).map(x => `${x.unidade} ${x.presentes == null ? "sem chamada" : x.presentes + "/" + x.total}`).join("; ")}. Programação de hoje: ${((PN.evento || {}).itens || []).filter(x => x.data === today()).map(x => `${x.hora || "?"} ${x.atividade}`).join("; ") || "nada"}. Hora agora: ${new Date().toTimeString().slice(0, 5)}.`;
+  return `Faltam ${C.dias ?? "?"} dias para a saída. Arrecadação ${C.ind.arrec}% da meta (previsão no ritmo atual: ${Math.round(C.prev)}%; precisa de +${Math.round(C.precisa)}% por semana). Inscritos sem nenhum pagamento: ${C.semPag.length}. Quitados ${C.q}/${C.tot}. Camisetas pagas ${C.camP}/${C.cam.length}. Sem barraca ${C.semB.length}. Ônibus ${C.asn.length}/46 marcados, ${C.naoOnib.length} sem lugar. Autorizações dos pais ${C.aut}/${C.des.length}. Fichas de saúde ${C.fic}/${C.D.length}. Provas com responsável ${C.pvOk.length}/${C.pv.length}. Chamada do último encontro: ${(C.R || []).map(x => `${x.unidade} ${x.presentes == null ? "sem chamada" : x.presentes + "/" + x.total}`).join("; ")}.`;
+}
+async function pnLactea(C, evento, forcar){
+  const resumo = pnResumo(C, evento), chave = (evento ? "E" : "G") + today() + "|" + resumo;
+  let salvo = null; try { salvo = JSON.parse(store.get("luminar_pn_lx") || "null"); } catch (e) {}
+  if (!forcar && salvo && salvo.k === chave) return salvo.p;
+  if (pnLxBusy) return null;
+  pnLxBusy = true;
+  try {
+    const pedido = `Você está olhando o Panorama do clube para a direção. Dados de agora: ${resumo}\nEscolha no máximo 3 pontos de atenção, do mais urgente ao menos urgente, só com base nesses números. Responda APENAS com JSON, sem texto antes ou depois, no formato [{"nivel":"alto|medio","titulo":"até 6 palavras","texto":"1 frase curta e prática","acao":"painel|docs|prev|barracas|onibus|unidade|camisetas|provas|evento|avisos"}]. Sem saudação. Não cite valores em reais.`;
+    const j = await api("lactea", { mensagens: [{ role: "model", texto: "Olá! Sou a Lactea." }, { role: "user", texto: pedido }] }, true);
+    const m = String(j.resposta || "").match(/\[[\s\S]*\]/); if (!m) return null;
+    const p = JSON.parse(m[0]).filter(x => x && x.titulo && PN_ACAO_TXT[x.acao]).slice(0, 3).map(x => ({ nivel: x.nivel === "alto" ? "alto" : x.nivel === "baixo" ? "baixo" : "medio", titulo: String(x.titulo).slice(0, 70), texto: String(x.texto || "").slice(0, 160), acao: x.acao }));
+    if (!p.length) return null;
+    store.set("luminar_pn_lx", JSON.stringify({ k: chave, p, t: Date.now() }));
+    return p;
+  } catch (e) { return null; } finally { pnLxBusy = false; }
+}
+function pnLxHtml(pts, info, evento){
+  return `<section class="pn-lx" aria-labelledby="pnLxT"><div><div class="pn-lxh"><span class="c">${SVGI(MI.lactea, 20)}</span><div><h2 id="pnLxT">${evento ? "Lactea · agora" : "Lactea · pontos de atenção"}</h2><small id="pnLxI">${esc(info)}</small></div><button type="button" id="pnLxR" aria-label="Pedir nova análise à Lactea">↻</button></div>
+    ${pts.length ? `<ul class="pn-pts">${pts.map(x => `<li><i style="background:${PN_COR[x.nivel]}"></i><div><b>${esc(x.titulo)}</b><p>${esc(x.texto)}</p><button type="button" data-pnir="${x.acao}">${PN_ACAO_TXT[x.acao]} →</button></div></li>`).join("")}</ul>` : `<p class="pn-ok">Tudo em dia por aqui. Nenhum ponto de atenção agora. 🙌</p>`}
+    <button type="button" class="pn-ask" id="pnAsk"><span>✦</span> Pergunte sobre o painel…</button></div></section>`;
+}
+function pnMini(t, v, de, sub, p, cor, det){
+  return `<button type="button" class="pn-mini" data-pndet="${det}" aria-label="${esc(t)}: ${v} de ${de}. Ver detalhes"><div class="pn-row" style="align-items:center"><span class="pn-lbl">${esc(t)}</span>${pnAnel(p, cor, 40, 4.5, false)}</div><div class="v">${v}<small> /${de}</small></div><em>${esc(sub)}</em><span class="ar" aria-hidden="true">›</span></button>`;
+}
+function pnGrafico(C){
+  const W = 320, H = 80, s = C.serie.concat([]), prevPts = C.dias ? [C.ind.arrec + (C.prev - C.ind.arrec) / 2, C.prev] : [];
+  const n = s.length + prevPts.length - 1, X = i => +(i * W / n).toFixed(1), Y = p => +(H - Math.min(110, p) * H / 110).toFixed(1);
+  const linha = s.map((p, i) => `${X(i)},${Y(p)}`).join(" ");
+  const lp = [s[s.length - 1]].concat(prevPts).map((p, i) => `${X(s.length - 1 + i)},${Y(p)}`).join(" ");
+  return `<svg width="100%" height="96" viewBox="0 -6 ${W} ${H + 12}" preserveAspectRatio="none" role="img" aria-label="Arrecadação nas últimas 9 semanas, chegando a ${C.ind.arrec}% hoje${C.dias ? `; previsão de ${Math.round(C.prev)}% na saída` : ""}; meta 100%" style="display:block;margin-top:8px"><defs><linearGradient id="pnGa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5ED3A8" stop-opacity=".45"/><stop offset="1" stop-color="#5ED3A8" stop-opacity="0"/></linearGradient></defs>
+    <line x1="0" y1="${Y(100)}" x2="${W}" y2="${Y(100)}" stroke="rgba(245,197,24,.55)" stroke-width="1.5" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>
+    <polygon points="0,${H} ${linha} ${X(s.length - 1)},${H}" fill="url(#pnGa)"/>
+    <polyline points="${linha}" fill="none" stroke="#5ED3A8" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+    ${prevPts.length ? `<polyline points="${lp}" fill="none" stroke="#5ED3A8" stroke-opacity=".7" stroke-width="2.5" stroke-dasharray="4 5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>` : ""}
+    <circle cx="${X(s.length - 1)}" cy="${Y(s[s.length - 1])}" r="4" fill="#5ED3A8" stroke="#13214f" stroke-width="2"/></svg>`;
+}
+function pnDesenhar(){
+  if (!PN.inicio && !PN.painel) return;
+  const C = pnCalc(), evento = pnModoCampori() || pnPrevia;
+  const delta = evento ? null : pnHistorico(C.prontidao);
+  const saidaTxt = C.sa ? `${dm(C.sa.data)}${C.sa.hora ? ", " + C.sa.hora.replace(":", "h") : ""}` : "data a definir";
+  let h = "";
+  if (evento) h += pnEventoHtml(C);
+  else {
+    h += `<div class="pn-vivo"><i></i>Atualizado ${new Date().toTimeString().slice(0, 5).replace(":", "h")}</div>
+    <div class="pn-tabs" role="tablist" aria-label="Visão">${[["geral", "Geral"], ["semana", "Esta semana"], ["unidade", "Por unidade"]].map(([k, t]) => `<button type="button" role="tab" data-pnaba="${k}" aria-selected="${pnAba === k}">${t}</button>`).join("")}</div>`;
+    if (pnAba === "semana") h += pnSemanaHtml(C);
+    else if (pnAba === "unidade") h += `<div id="pnUni"><div class="pn-skel"></div></div>`;
+    else {
+      if (C.sa && C.dias != null) h += `<button type="button" class="pn-faixa" id="pnPrevia"><span aria-hidden="true">⛺</span><span style="flex:1"><b>Modo Dia do Campori</b> liga sozinho em ${dm(C.sa.data)}. Ver como fica</span><b aria-hidden="true">›</b></button>`;
+      h += `<section class="pn-hero" aria-label="Prontidão do clube"><div class="in">${pnAnel(C.prontidao, "#F5C518", 112, 3.4, true, 26)}<div><div class="pn-k">PRONTIDÃO DO CLUBE</div><div class="pn-big">${C.dias ?? "–"} <small>${C.dias === 1 ? "dia" : "dias"}</small></div><div class="pn-sub">para a saída · ${esc(saidaTxt)}</div>${delta != null && delta !== 0 ? `<div class="pn-up${delta < 0 ? " dn" : ""}">${delta > 0 ? "▲" : "▼"} ${Math.abs(delta)} ponto${Math.abs(delta) > 1 ? "s" : ""} na semana</div>` : ""}</div></div></section>`;
+      h += `<div id="pnLxBox"></div>`;
+      h += `<section class="pn-card" id="pnArrec" aria-label="Arrecadação"><div class="pn-row"><div><div class="pn-lbl">Arrecadação da meta</div><div class="pn-val">${C.ind.arrec}%</div></div><button type="button" class="pn-pill ok" data-pnir="painel" style="border:0;cursor:pointer">Financeiro ›</button></div>${pnGrafico(C)}<div class="pn-eixo"><span>9 semanas atrás</span><span>hoje</span>${C.dias ? "<span>saída</span>" : ""}</div>
+        ${C.dias && C.meta ? `<div class="pn-prev${C.prev >= 100 ? " ok" : ""}"><b>${Math.round(C.prev)}%</b><span>${C.prev >= 100 ? "é a previsão para a saída no ritmo atual. A meta deve ser batida. 🎉" : `é a previsão para a saída no ritmo atual. Para bater a meta, são <b style="color:#fff">+${Math.round(C.precisa)}% por semana</b>.`}</span></div>` : ""}
+        <div class="pn-leg"><span>━ real</span>${C.dias ? "<span>┅ previsão</span>" : ""}<span style="color:#F5C518">┅ meta 100%</span></div></section>`;
+      h += `<div class="pn-grid">${pnMini("Quitados", C.q, C.tot, `${C.semPag.length} sem nenhum pagamento`, C.ind.quit, "#5ED3A8", "quitados")}${pnMini("Camisetas", C.camP, C.cam.length, "pagas", C.ind.cam, "#5ED3A8", "camisetas")}${pnMini("Barracas", C.bp.length - C.semB.length, C.bp.length, "com lugar", C.ind.barr, "#FFFFFF", "barracas")}${pnMini("Ônibus", C.asn.length, 46, "lugares marcados", pct(C.asn.length, 46), "#FFFFFF", "onibus")}</div>`;
+      const fa = C.des.length - C.aut, ff = C.D.length - C.fic, pend = C.D.filter(docPend).length;
+      h += `<button type="button" class="pn-card pn-docs" data-pndet="docs" aria-label="Documentos obrigatórios: ver quem falta"><div class="pn-row" style="margin-bottom:12px;align-items:center"><div><div class="pn-lbl">Documentos obrigatórios</div><div style="font:500 11px Inter,sans-serif;color:#7f8bb0">sem eles a criança não embarca</div></div><span class="pn-pill${pend ? "" : " ok"}">${pend ? `${pend} pendente${pend > 1 ? "s" : ""} ›` : "Em dia ›"}</span></div>
+        <div style="display:flex;flex-direction:column;gap:10px"><div class="pn-bar"><div class="l"><span>Autorização dos pais</span><span>${C.aut}/${C.des.length}</span></div><div class="pn-tr"><i style="width:${C.ind.aut}%;background:${fa ? "#ffb020" : "#5ED3A8"}"></i></div></div><div class="pn-bar"><div class="l"><span>Ficha de saúde entregue</span><span>${C.fic}/${C.D.length}</span></div><div class="pn-tr"><i style="width:${C.ind.fic}%;background:${ff ? "#ffb020" : "#5ED3A8"}"></i></div></div></div></button>`;
+      h += `<button type="button" class="pn-card pn-docs" data-pndet="provas"><div class="pn-row" style="margin-bottom:12px;align-items:baseline"><span class="pn-lbl">Provas com responsável definido</span><span><b style="font:800 22px Montserrat,sans-serif">${C.pvOk.length}</b><span style="font:700 13px Montserrat,sans-serif;color:#7f8bb0"> /${C.pv.length}</span></span></div><div class="pn-seg" style="grid-template-columns:repeat(${Math.max(1, C.pv.length)},1fr)">${C.pv.map(x => `<i class="${(x.responsaveis || []).length ? "on" : ""}"></i>`).join("") || "<i></i>"}</div></button>`;
+      h += pnPresencaHtml(C.R, "Presença por unidade");
+      h += pnAgendaHtml();
+    }
+  }
+  $("pn").innerHTML = h;
+  if (evento && pnPrevia && !pnModoCampori()) $("pn").insertAdjacentHTML("afterbegin", `<button type="button" class="pn-faixa" id="pnPreviaX"><span aria-hidden="true">👀</span><span style="flex:1"><b>Prévia do modo Dia do Campori.</b> Toque para voltar ao Panorama.</span><b aria-hidden="true">×</b></button>`);
+  if (pnAba === "unidade" && !evento) pnUnidades();
+  const box = $("pnLxBox") || $("pnLxBoxE");
+  if (box && (pnAba === "geral" || evento)) {
+    const regras = pnRegras(C, evento).slice(0, 3);
+    let salvo = null; try { salvo = JSON.parse(store.get("luminar_pn_lx") || "null"); } catch (e) {}
+    const chave = (evento ? "E" : "G") + today() + "|" + pnResumo(C, evento);
+    const ok = salvo && salvo.k === chave;
+    box.innerHTML = pnLxHtml(ok ? salvo.p : regras, ok ? "Análise da Lactea com os dados de agora" : "Lactea analisando os números…", evento);
+    if (!ok && pnPronto) pnLactea(C, evento).then(p => { const b = $("pnLxBox") || $("pnLxBoxE"); if (b && view === "panorama") b.innerHTML = pnLxHtml(p || regras, p ? "Análise da Lactea com os dados de agora" : "Lidos deste painel agora", evento); });
+  }
+}
+function pnPresencaHtml(R, titulo){
+  if (!R || !R.length) return "";
+  const f = R.filter(x => x.presentes != null);
+  return `<section class="pn-card" aria-label="${esc(titulo)}"><div class="pn-row" style="align-items:baseline;margin-bottom:14px"><h2 class="pn-h2">${esc(titulo)}</h2><span style="font:700 13px Inter,sans-serif;color:#6CB8FF">${f.reduce((a, x) => a + x.presentes, 0)}/${f.reduce((a, x) => a + x.total, 0)}</span></div>
+    <div class="pn-cols" style="grid-template-columns:repeat(${R.length},minmax(0,1fr))">${R.map(x => x.presentes == null ? `<div><b class="sem">—</b><i class="sem"></i><span style="color:#ffb020">${esc(x.unidade.split(" ")[0])}</span></div>` : `<div><b>${x.presentes}/${x.total}</b><i style="height:${Math.max(4, Math.round(110 * x.presentes / (x.total || 1)))}px"></i><span>${esc(x.unidade.split(" ")[0])}</span></div>`).join("")}</div>
+    <button type="button" data-pnir="unidade" class="pn-ask" style="margin-top:14px;justify-content:center;color:#fff">Ver presença por unidade ›</button></section>`;
+}
+function pnAgendaHtml(){
+  const c = ((PN.inicio || {}).cronograma || []).filter(x => x.data && x.data >= today()).sort((a, b) => (a.data + (a.hora || "")).localeCompare(b.data + (b.hora || ""))).slice(0, 3);
+  if (!c.length) return "";
+  return `<section class="pn-card" aria-label="Próximos compromissos"><div class="pn-row"><h2 class="pn-h2">Próximos compromissos</h2><button type="button" class="pn-pill ok" data-pnir="crono" style="border:0;cursor:pointer">Ver todos ›</button></div><ol class="pn-tl">${c.map(x => { const d = toDate(x.data); return `<li><div class="lin"><i style="${x.tipo === "Saída" ? "background:#F5C518" : ""}"></i><u></u></div><div class="tx"><small>${WD[d.getDay()].toUpperCase()} ${dm(x.data)}${x.hora ? " · " + x.hora.replace(":", "h") : ""}</small><b>${esc(x.evento)}</b>${x.detalhe ? `<span>${esc(x.detalhe)}</span>` : ""}</div></li>`; }).join("")}</ol></section>`;
+}
+function pnSemanaHtml(C){
+  const L = ((PN.pagamentos || {}).lancamentos || []).map(r => ({ d: pnData(r.data), v: num(r.valor), para: r.para })).filter(x => x.d && x.d > new Date(Date.now() - 7 * 864e5));
+  const soma = L.reduce((a, x) => a + x.v, 0);
+  const lim = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+  const cr = ((PN.inicio || {}).cronograma || []).filter(x => x.data && x.data >= today() && x.data <= lim);
+  return `<section class="pn-card"><div class="pn-lbl">Pagamentos nos últimos 7 dias</div><div class="pn-val">${L.length}</div><div class="pn-sub">${L.length ? `lançamento${L.length > 1 ? "s" : ""}, ${C.meta ? pct(soma, C.meta) + "% da meta" : ""}` : "Nenhum lançamento nesta semana."}</div><button type="button" class="pn-ask" data-pnir="lancar" style="justify-content:center;color:#fff">Abrir lançamentos ›</button></section>
+    <section class="pn-card"><h2 class="pn-h2">Compromissos desta semana</h2>${cr.length ? `<ol class="pn-tl">${cr.map(x => { const d = toDate(x.data); return `<li><div class="lin"><i></i><u></u></div><div class="tx"><small>${WD[d.getDay()].toUpperCase()} ${dm(x.data)}${x.hora ? " · " + x.hora.replace(":", "h") : ""}</small><b>${esc(x.evento)}</b>${x.detalhe ? `<span>${esc(x.detalhe)}</span>` : ""}</div></li>`; }).join("")}</ol>` : `<p class="pn-ok">Nada marcado para os próximos 7 dias.</p>`}</section>
+    ${pnPresencaHtml(C.R, "Presença no último encontro")}`;
+}
+let pnUniDados = null;
+async function pnUnidades(){
+  const u = PN.unidade || {}, lista = u.unidades || (u.resumoChamada || []).map(x => x.unidade);
+  const desenha = () => { const el = $("pnUni"); if (!el) return; if (!pnUniDados) return; el.innerHTML = `<section class="pn-card"><h2 class="pn-h2" style="margin-bottom:6px">Prontidão por unidade</h2><p class="pn-sub" style="margin:0 0 6px">Média de quitados, camisetas pagas e barracas.</p>${pnUniDados.map(x => `<div class="pn-uni">${pnAnel(x.p, "#F5C518", 48, 4, true, 11)}<div class="t"><b>${esc(x.u)}</b><small>${x.q}/${x.n} quitados · ${x.c}/${x.n} camisetas · ${x.b}/${x.n} barracas</small></div></div>`).join("") || '<p class="pn-ok">Sem unidades na aba App Membros.</p>'}</section>`; };
+  if (pnUniDados) { desenha(); return; }
+  try {
+    const r = await Promise.all(lista.map(n => api("unidade", { unidade: n }).catch(() => null)));
+    pnUniDados = r.filter(Boolean).map(j => { const ps = j.pessoas || [], n = ps.length, q = ps.filter(quitou).length, c = ps.filter(camPaga).length, b = ps.filter(x => x.barraca).length; return { u: j.unidade, n, q, c, b, p: n ? Math.round((q + c + b) / (3 * n) * 100) : 0 }; }).sort((a, b) => b.p - a.p);
+    desenha(); setTimeout(() => { pnUniDados = null; }, 5 * 60000);
+  } catch (e) { const el = $("pnUni"); if (el) el.innerHTML = `<p class="pn-ok">Não deu para carregar agora. ${esc(e.message || "")}</p>`; }
+}
+function pnEventoHtml(C){
+  const hoje = today(), sa = C.sa;
+  const dia = sa ? Math.floor((new Date(hoje + "T12:00") - new Date(sa.data + "T12:00")) / 864e5) + 1 : 1;
+  const sos = ((PN.avisos || {}).avisos || []).filter(a => /SOS/.test(a.titulo) && a.data && Date.now() - new Date(a.data).getTime() < 3 * 3600e3);
+  const f = (C.R || []).filter(x => x.presentes != null), pres = f.reduce((a, x) => a + x.presentes, 0), tot = (C.R || []).reduce((a, x) => a + x.total, 0);
+  const rf = ((PN.cozinha || {}).refeicoes || []).filter(x => x.data === hoje).sort((a, b) => (a.hora || "").localeCompare(b.hora || ""));
+  const agoraH = new Date().toTimeString().slice(0, 5), prox = rf.find(x => (x.hora || "99") >= agoraH);
+  const ev = ((PN.evento || {}).itens || []).filter(x => x.data === hoje).sort((a, b) => (a.hora || "").localeCompare(b.hora || ""));
+  const provas = ev.filter(x => /prova/i.test(x.atividade)), provasFeitas = provas.filter(x => x.hora && x.hora < agoraH).length;
+  let atual = -1; ev.forEach((x, i) => { if (x.hora && x.hora <= agoraH) atual = i; });
+  let h = `<div class="pn-vivo ev"><i></i>Ao vivo · Dia ${Math.max(1, dia)} do Campori</div>`;
+  h += sos.length ? `<button type="button" class="pn-sos alerta" data-pnir="avisos"><span class="c">SOS</span><div><b>${sos.length} pedido${sos.length > 1 ? "s" : ""} de ajuda</b><p>${esc(sos[0].titulo.replace(/^\W*/, ""))} · ${esc(quando(sos[0].data))}. Toque para ver e ir até lá.</p></div></button>`
+    : `<section class="pn-sos"><span class="c">✓</span><div><b>Nenhum SOS ativo</b><p>Se alguém tocar no SOS, aparece aqui em vermelho, com nome e local.</p></div></section>`;
+  h += `<section class="pn-hero" aria-label="Chamada"><div class="in">${pnAnel(pct(pres, tot), "#6CB8FF", 104, 3.4, true, 24)}<div><div class="pn-k" style="color:#6CB8FF">CHAMADA</div><div class="pn-big" style="font-size:34px">${pres}<small style="color:#aeb8d4"> /${tot}</small></div><div class="pn-sub">presentes · ${f.length} de ${(C.R || []).length} unidades já fizeram</div></div></div></section>`;
+  h += `<div id="pnLxBoxE"></div>`;
+  if ((C.R || []).length) h += `<section class="pn-card"><div class="pn-row" style="margin-bottom:4px"><h2 class="pn-h2">Chamada por unidade</h2><button type="button" class="pn-pill ok" data-pnir="unidade" style="border:0;cursor:pointer">Abrir ›</button></div><ul class="pn-lst">${C.R.map(x => `<li><span class="av" style="${x.presentes == null ? "background:rgba(255,176,32,.25);color:#ffb020" : ""}">${esc(iniciais(x.unidade).toUpperCase())}</span><span class="t"><b>${esc(x.unidade)}</b><small>${x.presentes == null ? "ainda sem chamada" : x.total - x.presentes ? `${x.total - x.presentes} faltando` : "todos presentes"}</small></span><b style="font:800 15px Montserrat,sans-serif">${x.presentes == null ? "—" : x.presentes + "/" + x.total}</b></li>`).join("")}</ul></section>`;
+  h += `<div class="pn-grid"><button type="button" class="pn-mini" data-pnir="cozinha"><div class="pn-row" style="align-items:center;justify-content:flex-start;gap:8px"><span class="mn-g" style="display:contents"></span><span style="width:30px;height:30px;border-radius:50%;background:#fff;color:#0B1638;display:grid;place-items:center">${SVGI(MI.cozinha, 16)}</span><span class="pn-lbl">Refeições hoje</span></div><div class="v">${rf.length}</div><em>${prox ? `próxima: ${esc(prox.refeicao || "refeição")} ${esc((prox.hora || "").replace(":", "h"))}` : rf.length ? "todas servidas" : "sem refeições hoje"}</em></button>
+    <button type="button" class="pn-mini" data-pnir="evento"><div class="pn-row" style="align-items:center;justify-content:flex-start;gap:8px"><span style="width:30px;height:30px;border-radius:50%;background:#fff;color:#0B1638;display:grid;place-items:center">${SVGI(MI.provas, 16)}</span><span class="pn-lbl">Provas hoje</span></div><div class="v">${provasFeitas}<small> /${provas.length}</small></div><em>concluídas</em></button></div>`;
+  h += `<section class="pn-card"><h2 class="pn-h2">Agenda de hoje</h2>${ev.length ? `<ol class="pn-tl">${ev.map((x, i) => { const cls = i < atual ? "feito" : i === atual ? "agora" : ""; return `<li class="${cls}"><div class="lin"><i></i><u></u></div><div class="tx"><small>${esc((x.hora || "–").replace(":", "h"))}${i === atual ? '<span class="pn-tag">AGORA</span>' : ""}</small><b>${esc(x.atividade)}</b>${x.local ? `<span>${esc(x.local)}</span>` : ""}</div></li>`; }).join("")}</ol>` : `<p class="pn-ok">A programação de hoje ainda não foi publicada na aba App Evento.</p>`}</section>`;
+  return h;
+}
+function pnIr(a){
+  if (a === "prev") { const el = $("pnArrec"); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+  if (a === "docs") { go("docs"); return; }
+  if (a === "barracas" || a === "onibus" || a === "camisetas" || a === "provas" || a === "painel") { if (a === "painel") { pnDetTipo = "quitados"; go("pndet"); return; } pnDetTipo = a; go("pndet"); return; }
+  go(a);
+}
+$("v-panorama").addEventListener("click", e => {
+  const ab = e.target.closest("[data-pnaba]"); if (ab) { pnAba = ab.dataset.pnaba; pnDesenhar(); return; }
+  if (e.target.closest("#pnPrevia")) { pnPrevia = true; pnDesenhar(); window.scrollTo(0, 0); return; }
+  if (e.target.closest("#pnPreviaX")) { pnPrevia = false; pnDesenhar(); window.scrollTo(0, 0); return; }
+  if (e.target.closest("#pnLxR")) { const C = pnCalc(), ev = pnModoCampori() || pnPrevia; $("pnLxI").textContent = "Lactea analisando os números…"; pnLactea(C, ev, true).then(p => { const b = $("pnLxBox") || $("pnLxBoxE"); if (b) b.innerHTML = pnLxHtml(p || pnRegras(C, ev).slice(0, 3), p ? "Análise da Lactea com os dados de agora" : "A Lactea não respondeu agora. Mostrando a leitura automática.", ev); }); return; }
+  if (e.target.closest("#pnAsk")) { lxOpen(); $("lxIn").value = "Sobre o Panorama do clube: "; lxGrow(); return; }
+  const d = e.target.closest("[data-pndet]"); if (d) { const t = d.dataset.pndet; if (t === "docs") go("docs"); else { pnDetTipo = t; go("pndet"); } return; }
+  const ir = e.target.closest("[data-pnir]"); if (ir) pnIr(ir.dataset.pnir);
+});
+
+/* detalhe: quem falta em cada indicador, com atalho para resolver */
+let pnDetTipo = "barracas", pnDetFiltro = "falta";
+async function loadPnDet(){
+  if (!ehDirecao()) { go("inicio"); return; }
+  if (!PN.inicio) await pnBuscar(false);
+  pnDetDesenhar();
+}
+function pnDetDados(){
+  const C = pnCalc(), t = pnDetTipo;
+  const pessoa = (n, sub) => ({ n, sub: sub || "" });
+  if (t === "barracas") return { tit: "Barracas", sub: `${C.bp.length - C.semB.length} de ${C.bp.length} com lugar definido`, falta: C.semB.map(p => pessoa(p.nome, p.unidade || p.categoria)), ok: C.bp.filter(p => !C.semB.includes(p)).map(p => pessoa(p.nome, p.unidade || p.categoria)), bt: "Definir", ir: "barracas", grande: "Abrir as barracas" };
+  if (t === "onibus") return { tit: "Ônibus", sub: `${C.asn.length} de 46 lugares marcados`, falta: C.naoOnib.map(p => pessoa(p.nome, p.unidade || p.categoria)), ok: C.asn.map(a => pessoa(a.nome, `lugar ${a.n} · ${a.tipo}`)), bt: "Marcar", ir: "onibus", grande: "Abrir o mapa do ônibus" };
+  if (t === "camisetas") return { tit: "Camisetas", sub: `${C.camP} de ${C.cam.length} pagas`, falta: C.cam.filter(x => !camPaga(x)).map(x => pessoa(x.nome, x.camiseta && x.camiseta.tamanho ? "tamanho " + x.camiseta.tamanho : "")), ok: C.cam.filter(camPaga).map(x => pessoa(x.nome, x.camiseta && x.camiseta.tamanho ? "tamanho " + x.camiseta.tamanho : "")), bt: "Abrir", ir: "camisetas", grande: "Abrir as camisetas" };
+  if (t === "provas") return { tit: "Provas", sub: `${C.pvOk.length} de ${C.pv.length} com responsável`, falta: C.pv.filter(x => !(x.responsaveis || []).length).map(x => pessoa(x.nome, x.codigo || "")), ok: C.pvOk.map(x => pessoa(x.nome, x.responsaveis.join(", "))), bt: "", ir: "provas", grande: "Abrir as provas" };
+  return { tit: "Pagamentos", sub: `${C.q} de ${C.tot} quitados`, falta: C.semPag.map(x => pessoa(x.nome, [x.categoria, x.unidade].filter(Boolean).join(" · ") + " · sem nenhum pagamento")), ok: [], okTxt: "Quitados", bt: "", ir: "painel", grande: "Abrir o financeiro", nota: "Só nome e situação, sem valores." };
+}
+function pnDetDesenhar(){
+  const D = pnDetDados(), L = pnDetFiltro === "ok" && D.ok.length ? D.ok : D.falta;
+  if (pnDetFiltro === "ok" && !D.ok.length) pnDetFiltro = "falta";
+  $("title").textContent = D.tit;
+  $("pnDet").innerHTML = `<div class="pn-vivo" style="margin-bottom:2px">${esc(D.sub)}</div>
+    ${D.ok.length ? `<div class="pn-tabs" role="tablist"><button type="button" role="tab" data-pdf="falta" aria-selected="${pnDetFiltro === "falta"}">Faltam (${D.falta.length})</button><button type="button" role="tab" data-pdf="ok" aria-selected="${pnDetFiltro === "ok"}">${D.okTxt || "Ok"} (${D.ok.length})</button></div>` : ""}
+    <section class="pn-card" style="padding:6px 16px"><ul class="pn-lst">${L.length ? L.map(p => `<li><span class="av">${esc(iniciais(p.n).toUpperCase())}</span><span class="t"><b>${esc(p.n)}</b>${p.sub ? `<small>${esc(p.sub)}</small>` : ""}</span>${D.bt && pnDetFiltro === "falta" ? `<button type="button" data-pnir="${D.ir}">${D.bt}</button>` : ""}</li>`).join("") : `<li><span class="t"><b>Ninguém faltando 🎉</b><small>Está tudo em dia.</small></span></li>`}</ul></section>
+    <button type="button" class="pn-btn" data-pnir="${D.ir}">${esc(D.grande)}</button>${D.nota ? `<p class="pn-nota">${esc(D.nota)}</p>` : ""}`;
+}
+$("v-pndet").addEventListener("click", e => {
+  const f = e.target.closest("[data-pdf]"); if (f) { pnDetFiltro = f.dataset.pdf; pnDetDesenhar(); return; }
+  const ir = e.target.closest("[data-pnir]"); if (ir) go(ir.dataset.pnir);
+});
+
+/* documentos obrigatórios: autorização dos pais (desbravadores) e ficha de saúde (todos), só sim/não */
+let dcs = [], dcF = "pend", dcQ = "";
+async function loadDocs(){
+  if (!ehDirecao()) { go("inicio"); return; }
+  const j = await api("documentos"); dcs = j.docs || []; PN.documentos = j; dcDesenhar();
+}
+function dcDesenhar(){
+  const des = dcs.filter(x => /desbrav/i.test(x.categoria || "")), aut = des.filter(x => x.autorizacao).length, fic = dcs.filter(x => x.ficha).length;
+  const q = normTxt(dcQ), L = dcs.filter(x => (dcF === "todos" || docPend(x)) && (!q || normTxt(x.nome + " " + x.unidade).includes(q))).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  const foco = document.activeElement && document.activeElement.id === "dcQ";
+  $("dcs").innerHTML = `<div class="pn-grid"><div class="pn-mini" style="cursor:default"><span class="pn-lbl">Autorização dos pais</span><div class="v">${aut}<small> /${des.length}</small></div><em>desbravadores</em></div><div class="pn-mini" style="cursor:default"><span class="pn-lbl">Ficha de saúde</span><div class="v">${fic}<small> /${dcs.length}</small></div><em>todos que vão</em></div></div>
+    <div class="pn-tabs" role="tablist"><button type="button" role="tab" data-dcf="pend" aria-selected="${dcF === "pend"}">Pendentes (${dcs.filter(docPend).length})</button><button type="button" role="tab" data-dcf="todos" aria-selected="${dcF === "todos"}">Todos (${dcs.length})</button></div>
+    <label class="pn-dsearch"><span class="sr">Procurar pessoa</span><span style="color:#F5C518;display:flex">${SVGI(MI.busca, 18)}</span><input id="dcQ" type="search" placeholder="Procurar pessoa ou unidade" value="${esc(dcQ)}" autocomplete="off"></label>
+    <section class="pn-card" style="padding:6px 16px"><ul class="pn-lst">${L.length ? L.map(x => { const ehD = /desbrav/i.test(x.categoria || ""); return `<li><span class="av">${esc(iniciais(x.nome).toUpperCase())}</span><span class="t"><b>${esc(x.nome)}</b><small>${esc([x.unidade, x.categoria].filter(Boolean).join(" · "))}</small></span><span style="display:flex;flex-direction:column;gap:6px">${ehD ? `<button type="button" class="bt ${x.autorizacao ? "on" : "off"}" data-doc="autorizacao" data-nome="${esc(x.nome)}" aria-pressed="${x.autorizacao}">${x.autorizacao ? "✓ " : ""}Autorização</button>` : ""}<button type="button" class="bt ${x.ficha ? "on" : "off"}" data-doc="ficha" data-nome="${esc(x.nome)}" aria-pressed="${x.ficha}">${x.ficha ? "✓ " : ""}Ficha</button></span></li>`; }).join("") : `<li><span class="t"><b>${dcF === "pend" && !q ? "Tudo entregue 🎉" : "Ninguém encontrado"}</b><small>${dcF === "pend" && !q ? "Autorizações e fichas em dia." : "Tente outro nome."}</small></span></li>`}</ul></section>
+    <p class="pn-nota">Marque só quando o papel estiver com a direção. O app guarda apenas “entregue” ou “não entregue”, nenhum dado de saúde.</p>`;
+  if (foco) { const i = $("dcQ"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+}
+$("v-docs").addEventListener("input", e => { if (e.target.id === "dcQ") { dcQ = e.target.value; dcDesenhar(); } });
+$("v-docs").addEventListener("click", async e => {
+  const f = e.target.closest("[data-dcf]"); if (f) { dcF = f.dataset.dcf; dcDesenhar(); return; }
+  const b = e.target.closest("[data-doc]"); if (!b) return;
+  const x = dcs.find(d => d.nome === b.dataset.nome); if (!x) return;
+  const campo = b.dataset.doc, valor = !x[campo]; x[campo] = valor; dcDesenhar();
+  try { const j = await api("documento", { nome: x.nome, campo, valor }, true); if (j.docs) { dcs = j.docs; PN.documentos = j; cacheGravar("documentos", j); dcDesenhar(); } toast(`${primeiro(x.nome)}: ${campo === "ficha" ? "ficha de saúde" : "autorização"} ${valor ? "entregue" : "pendente"}.`); }
+  catch (err) { if (err.code === "fila") { toast(err.message); return; } x[campo] = !valor; dcDesenhar(); toast(err.message, true); }
 });
 
 /* ---------- início ---------- */

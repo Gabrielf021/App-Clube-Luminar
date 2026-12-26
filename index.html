@@ -210,17 +210,12 @@ fieldset.f{border:0;margin:0 0 14px;padding:0}
     <button class="tile" type="button" data-go="checklist"><span>Minha mochila</span><b id="tMoc">–</b><div class="track"><i id="tMocB"></i></div><em id="tMocF">&nbsp;</em></button>
     <button class="tile" type="button" data-go="unidade" id="iEqUn"><span id="tUnL">Minha unidade</span><b id="tUnQ">–</b><em id="tUnF">&nbsp;</em></button>
   </div>
-  <div class="tiles" id="iDir">
-    <button class="tile" type="button" data-go="painel"><span>Arrecadado</span><b id="tPago">–</b><div class="track"><i id="tBar"></i></div><em id="tPct">&nbsp;</em></button>
-    <button class="tile" type="button" data-go="painel" id="tSemT"><span>Sem nenhum pagamento</span><b id="tSem">–</b><em id="tQuit">&nbsp;</em></button>
-    <button class="tile" type="button" data-go="camisetas" id="tCamT"><span>Camisetas pagas</span><b id="tCam">–</b><em id="tCamF">&nbsp;</em></button>
-    <button class="tile" type="button" data-go="barracas" id="tBarT"><span>Sem barraca</span><b id="tBarr">–</b><em id="tBarF">&nbsp;</em></button>
-  </div>
+
   <button class="tile wide pres" type="button" data-go="unidade" id="tPresT" hidden><span id="tPresL">Presença</span><b class="wt" id="tPres">–</b><em id="tPresF">Toque para ver por unidade ›</em></button>
-  <div class="atalhos" id="iAtalhos"></div>
   <button class="card verso" type="button" id="iVerso"><span class="vs-k">Versículo do Campori · Josué 1:9</span><span class="vs-t">“Olha que te mando que te esforces e sejas valente: não temas nem desmaies, porque o SENHOR teu Deus será contigo onde quer que fores.”</span><span class="vs-p" id="iPlano">Plano de leitura: Josué até o Campori ›</span></button>
-  <button class="tile wide" type="button" data-go="onibus"><span>Ônibus · 46 lugares</span><b class="wt" id="tOnib">Quem senta onde</b><em>Toque para abrir ›</em></button>
-  <button class="tile wide" type="button" data-go="provas"><span>Provas DSA</span><b class="wt">Responsáveis, portas e ensaios</b><em>Toque para abrir ›</em></button>
+</section>
+
+<section id="v-crono" class="view" hidden>
   <div class="card"><h2>Cronograma até o Campori</h2><ul class="tl" id="iTl"><li><div class="skel" style="grid-column:1/-1"></div></li></ul></div>
 </section>
 
@@ -588,6 +583,7 @@ body.navegando .sos-fab{bottom:calc(var(--safe-b) + 128px)}
 #v-mapa .leaflet-control-attribution{background:transparent!important;box-shadow:none;font:600 8px/1.4 Inter,sans-serif;color:rgba(255,255,255,.55);text-shadow:0 0 2px rgba(0,0,0,.6);padding:0 4px;margin:0!important}
 #v-mapa .leaflet-control-attribution a{color:inherit}
 .tl .lembrar{grid-column:3;justify-self:start;margin-top:6px;border:0;border-radius:99px;background:rgba(245,197,24,.16);color:var(--ink);font:700 12px Inter,sans-serif;padding:6px 10px;cursor:pointer}
+.next .lembrar.ver{background:var(--soft);color:var(--ink);font:700 13px Inter,sans-serif}
 .next .lembrar{margin-top:10px;border:0;border-radius:12px;background:var(--gold);color:var(--navy);font:800 13px Montserrat,sans-serif;padding:9px 12px;cursor:pointer}
 .off-st{font-weight:700;margin:6px 0 10px}
 .off-bar{margin-bottom:14px}
@@ -1229,19 +1225,197 @@ body.navegando .sos-fab{bottom:calc(var(--safe-b) + 128px)}
   <p class="empty" style="text-align:center">Foto, QR Code ou dados errados? Peça para a direção corrigir na tela Crachás.</p>
 </section>
 
+<!-- ===== MENU (tela central) ===== -->
+<style>
+.mn{display:flex;flex-direction:column;gap:16px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.mn-q{display:flex;align-items:center;gap:10px;background:#13214f;border:1px solid rgba(255,255,255,.12);border-radius:99px;padding:0 8px 0 16px;height:50px;color:#fff}
+.mn-q:focus-within{border:2px solid var(--gold)}
+.mn-q svg{color:var(--gold);flex:none}
+.mn-q input{flex:1;border:0;outline:none;background:transparent;color:#fff;font:500 16px Inter,sans-serif;min-width:0}
+.mn-q input::placeholder{color:#aeb8d4}
+.mn-q input::-webkit-search-cancel-button{display:none}
+.mn-q button{width:32px;height:32px;border-radius:99px;border:0;background:rgba(255,255,255,.12);color:#fff;font:700 16px Inter,sans-serif;cursor:pointer}
+.mn-h{margin:0 2px 10px;font:800 11px Inter,sans-serif;letter-spacing:.12em;color:#aeb8d4}
+.mn-at{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.mn-at button{display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;color:#fff;cursor:pointer;padding:0;font:inherit}
+.mn-at .c{width:62px;height:62px;border-radius:50%;background:var(--gold);color:var(--navy);display:grid;place-items:center;box-shadow:0 8px 20px rgba(245,197,24,.25)}
+.mn-at b{font:700 12px Inter,sans-serif;text-align:center;line-height:1.2}
+.mn-at small{font:500 11px Inter,sans-serif;color:#aeb8d4;margin-top:-4px;text-align:center}
+.mn-b{background:#13214f;border-radius:20px;padding:14px 12px 10px;border:1px solid rgba(255,255,255,.06)}
+.mn-bh{display:flex;align-items:center;gap:8px;margin:0 4px 10px}
+.mn-bh i{width:8px;height:8px;border-radius:99px;flex:none}
+.mn-bh h2{flex:1;font:800 15px Montserrat,sans-serif;color:#fff}
+.mn-bh span{font:600 12px Inter,sans-serif;color:#aeb8d4}
+.mn-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 6px}
+.mn-g button{display:flex;flex-direction:column;align-items:center;gap:5px;border:0;background:none;color:#fff;padding:6px 0 8px;border-radius:14px;min-height:90px;cursor:pointer;font:inherit}
+.mn-g button:active{background:rgba(255,255,255,.06)}
+.mn-g .c{position:relative;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;color:var(--navy)}
+.mn-g b{font:600 12px Inter,sans-serif;text-align:center;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.mn-g small{font:500 11px Inter,sans-serif;color:#aeb8d4;margin-top:-3px;white-space:nowrap}
+.mn-badge{position:absolute;top:-5px;right:-7px;min-width:18px;height:18px;border-radius:99px;background:#e5484d;color:#fff;font:800 10px/18px Inter,sans-serif;text-align:center;padding:0 4px;border:2px solid #13214f}
+.mn-res{list-style:none;margin:0;padding:6px;background:#13214f;border-radius:20px;border:1px solid rgba(255,255,255,.06)}
+.mn-res li+li{border-top:1px solid rgba(255,255,255,.08)}
+.mn-res button{display:flex;align-items:center;gap:12px;width:100%;padding:12px 10px;border:0;background:none;color:#fff;text-align:left;cursor:pointer;min-height:64px;font:inherit}
+.mn-res .c{width:46px;height:46px;border-radius:50%;background:var(--gold);color:var(--navy);display:grid;place-items:center;flex:none}
+.mn-res .t{flex:1;min-width:0}
+.mn-res b{display:block;font:700 15px Inter,sans-serif}
+.mn-res mark{background:rgba(245,197,24,.35);color:#fff;border-radius:4px;padding:0 2px}
+.mn-res small{display:block;font:500 12px Inter,sans-serif;color:#aeb8d4}
+.mn-res .ar{font:800 20px Montserrat,sans-serif;color:#aeb8d4}
+.mn-vz{color:#aeb8d4;font-size:14px;padding:14px 10px;margin:0}
+.mn-rec{display:flex;flex-wrap:wrap;gap:8px}
+.mn-rec button{font:600 13px Inter,sans-serif;color:#fff;background:#13214f;border:1px solid rgba(255,255,255,.12);border-radius:99px;padding:9px 14px;cursor:pointer}
+.mn-conta{display:flex;align-items:center;gap:12px;color:#fff}
+.mn-conta b{display:block;font:800 18px Montserrat,sans-serif}
+.mn-conta small{color:#aeb8d4;font-size:12px}
+.mn-conta span.pf{margin-left:auto;font:700 11px Inter,sans-serif;color:var(--navy);background:var(--gold);border-radius:99px;padding:4px 10px;white-space:nowrap}
+</style>
+<section id="v-menu" class="view" hidden>
+  <div class="mn">
+    <div class="mn-conta"><div><b id="mnNome">Menu</b><small id="mnSub"></small></div><span class="pf" id="mnPf"></span></div>
+    <label class="mn-q"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span class="sr">Buscar função</span><input id="mnQ" type="search" autocomplete="off" enterkeyhint="search" placeholder="Buscar: ônibus, presença, Josué 1:9…"><button type="button" id="mnQx" aria-label="Limpar busca" hidden>×</button></label>
+    <div id="mnBusca" hidden>
+      <p class="mn-h" id="mnBuscaN" style="letter-spacing:0;font-size:12px;text-transform:none"></p>
+      <ul class="mn-res" id="mnRes"></ul>
+    </div>
+    <div id="mnTudo">
+      <section aria-labelledby="mnAtT" style="margin-bottom:16px"><h2 class="mn-h" id="mnAtT">ATALHOS</h2><div class="mn-at" id="mnAt"></div></section>
+      <div id="mnBlocos" style="display:flex;flex-direction:column;gap:16px"></div>
+      <section id="mnRecS" hidden style="margin-top:16px"><h2 class="mn-h">BUSCAS RECENTES</h2><div class="mn-rec" id="mnRec"></div></section>
+    </div>
+  </div>
+</section>
+
+<!-- ===== PANORAMA (direção) ===== -->
+<style>
+.pn{display:flex;flex-direction:column;gap:12px;color:#fff}
+.pn-card{background:#13214f;border-radius:22px;border:1px solid rgba(255,255,255,.07);padding:16px}
+.pn-vivo{display:flex;align-items:center;gap:6px;font:500 12px Inter,sans-serif;color:#aeb8d4;margin:-2px 2px 0}
+.pn-vivo i{width:7px;height:7px;border-radius:99px;background:#5ED3A8;box-shadow:0 0 0 3px rgba(94,211,168,.25)}
+.pn-vivo.ev i{background:#e5484d;box-shadow:0 0 0 3px rgba(229,72,77,.3)}
+.pn-tabs{display:flex;gap:6px;background:#13214f;border-radius:99px;padding:4px;border:1px solid rgba(255,255,255,.07)}
+.pn-tabs button{flex:1;border:0;border-radius:99px;padding:9px 0;background:transparent;color:#aeb8d4;font:600 13px Inter,sans-serif;cursor:pointer}
+.pn-tabs button[aria-selected=true]{background:#fff;color:var(--navy);font-weight:700}
+.pn-faixa{display:flex;align-items:center;gap:10px;background:rgba(245,197,24,.10);border:1px dashed rgba(245,197,24,.5);border-radius:16px;padding:10px 12px;color:#e6ebf7;font:500 12px/1.35 Inter,sans-serif;text-align:left;width:100%;cursor:pointer}
+.pn-faixa b{color:var(--gold)}
+.pn-hero{position:relative;overflow:hidden;border-radius:26px;padding:20px;background:linear-gradient(135deg,#1d3480 0%,#13214f 55%,#2a1f5e 100%);border:1px solid rgba(255,255,255,.10)}
+.pn-hero::before{content:"";position:absolute;right:-60px;top:-60px;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,rgba(245,197,24,.30),transparent 70%)}
+.pn-hero .in{position:relative;display:flex;align-items:center;gap:18px}
+.pn-k{font:800 11px Inter,sans-serif;letter-spacing:.14em;color:var(--gold)}
+.pn-big{font:900 40px/1 Montserrat,sans-serif;margin-top:6px}
+.pn-big small{font:700 16px Montserrat,sans-serif}
+.pn-sub{font:500 12px Inter,sans-serif;color:#c9d2ea;margin-top:4px}
+.pn-up{display:inline-flex;align-items:center;gap:4px;margin-top:10px;font:700 11px Inter,sans-serif;border-radius:99px;padding:4px 9px;color:#5ED3A8;background:rgba(94,211,168,.14)}
+.pn-up.dn{color:#ff8a80;background:rgba(229,72,77,.16)}
+.pn-anel{position:relative;flex:none}
+.pn-anel span{position:absolute;inset:0;display:grid;place-items:center;font:800 13px Montserrat,sans-serif}
+.pn-lx{border-radius:24px;padding:1.5px;background:linear-gradient(135deg,#F5C518,#B9A3FF 55%,#6CB8FF)}
+.pn-lx>div{border-radius:23px;background:#101c46;padding:16px}
+.pn-lxh{display:flex;align-items:center;gap:10px}
+.pn-lxh .c{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#F5C518,#B9A3FF);display:grid;place-items:center;flex:none}
+.pn-lxh h2{font:800 15px Montserrat,sans-serif}
+.pn-lxh small{display:block;font:500 11px Inter,sans-serif;color:#aeb8d4}
+.pn-lxh button{margin-left:auto;width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.15);background:transparent;color:#fff;font:700 16px Inter,sans-serif;cursor:pointer;flex:none}
+.pn-pts{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.pn-pts li{background:rgba(255,255,255,.05);border-radius:16px;padding:12px;display:flex;gap:10px}
+.pn-pts li>i{width:4px;border-radius:99px;flex:none}
+.pn-pts b{display:block;font:700 14px Inter,sans-serif}
+.pn-pts p{font:500 12px/1.4 Inter,sans-serif;color:#c9d2ea;margin:2px 0 8px}
+.pn-pts button{font:700 12px Inter,sans-serif;color:var(--navy);background:#fff;border:0;border-radius:99px;padding:7px 12px;cursor:pointer}
+.pn-ok{font:500 13px Inter,sans-serif;color:#c9d2ea;padding:6px 2px 0;margin:0}
+.pn-ask{display:flex;align-items:center;gap:8px;margin-top:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:99px;padding:11px 14px;color:#aeb8d4;font:500 13px Inter,sans-serif;width:100%;cursor:pointer;text-align:left}
+.pn-ask span{color:#B9A3FF}
+.pn-row{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.pn-lbl{font:600 12px Inter,sans-serif;color:#aeb8d4}
+.pn-val{font:900 34px Montserrat,sans-serif;line-height:1.15}
+.pn-prev{display:flex;gap:10px;align-items:center;margin-top:12px;background:rgba(255,176,32,.10);border:1px solid rgba(255,176,32,.35);border-radius:14px;padding:10px 12px;font:500 12px/1.35 Inter,sans-serif;color:#e6ebf7}
+.pn-prev.ok{background:rgba(94,211,168,.10);border-color:rgba(94,211,168,.4)}
+.pn-prev>b{font:800 18px Montserrat,sans-serif;color:#ffb020;flex:none;position:static}
+.pn-prev>span{flex:1;position:static}
+.pn-prev.ok>b{color:#5ED3A8}
+.pn-leg{display:flex;gap:14px;margin-top:10px;font:500 11px Inter,sans-serif;color:#aeb8d4}
+.pn-eixo{display:flex;justify-content:space-between;font:500 11px Inter,sans-serif;color:#7f8bb0;margin-top:4px}
+.pn-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pn-mini{position:relative;background:#13214f;border-radius:22px;border:1px solid rgba(255,255,255,.07);padding:14px;display:flex;flex-direction:column;gap:10px;color:#fff;text-align:left;cursor:pointer;font:inherit}
+.pn-mini .v{font:800 26px Montserrat,sans-serif}
+.pn-mini .v small{font:700 14px Montserrat,sans-serif;color:#7f8bb0}
+.pn-mini em{font:500 11px Inter,sans-serif;font-style:normal;color:#aeb8d4;margin-top:-6px;padding-right:14px}
+.pn-mini .ar{position:absolute;right:12px;bottom:10px;font:800 18px Montserrat,sans-serif;color:#7f8bb0}
+.pn-docs{display:block;width:100%;text-align:left;color:#fff;cursor:pointer;font:inherit}
+.pn-pill{font:700 11px Inter,sans-serif;color:var(--navy);background:#ffb020;border-radius:99px;padding:4px 9px;white-space:nowrap}
+.pn-pill.ok{background:#5ED3A8}
+.pn-bar .l{display:flex;justify-content:space-between;font:600 13px Inter,sans-serif;margin-bottom:5px}
+.pn-bar .l span:last-child{color:#aeb8d4}
+.pn-tr{height:8px;border-radius:99px;background:rgba(255,255,255,.10);overflow:hidden}
+.pn-tr i{display:block;height:100%;border-radius:99px}
+.pn-seg{display:grid;gap:5px}
+.pn-seg i{height:10px;border-radius:99px;background:rgba(255,255,255,.12)}
+.pn-seg i.on{background:#fff}
+.pn-cols{display:grid;gap:10px;align-items:end;height:150px}
+.pn-cols>div{display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end;min-width:0}
+.pn-cols b{font:700 11px Inter,sans-serif}
+.pn-cols i{width:100%;border-radius:12px;background:linear-gradient(180deg,#8fcaff,#4a8fe0);min-height:4px}
+.pn-cols i.sem{height:110px;background:none;border:2px dashed rgba(255,176,32,.6)}
+.pn-cols span{font:600 11px Inter,sans-serif;color:#aeb8d4;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pn-cols .sem~span,.pn-cols b.sem{color:#ffb020}
+.pn-h2{font:800 15px Montserrat,sans-serif;margin:0}
+.pn-tl{list-style:none;margin:12px 0 0;padding:0}
+.pn-tl li{display:flex;gap:12px}
+.pn-tl .lin{display:flex;flex-direction:column;align-items:center;width:14px;flex:none}
+.pn-tl .lin i{width:12px;height:12px;border-radius:50%;border:2px solid var(--gold);margin-top:3px}
+.pn-tl .lin u{flex:1;width:2px;background:rgba(245,197,24,.35);margin:2px 0;text-decoration:none}
+.pn-tl li:last-child .lin u{display:none}
+.pn-tl .tx{padding-bottom:14px}
+.pn-tl li:last-child .tx{padding-bottom:0}
+.pn-tl small{display:block;font:800 10px Inter,sans-serif;letter-spacing:.1em;color:var(--gold)}
+.pn-tl b{display:block;font:700 14px Inter,sans-serif}
+.pn-tl span{display:block;font:500 12px Inter,sans-serif;color:#aeb8d4}
+.pn-tl li.feito{opacity:.55}
+.pn-tl li.feito .lin i{border-color:#5ED3A8;background:#5ED3A8}
+.pn-tl li.agora .lin i{background:var(--gold)}
+.pn-tag{font:700 10px Inter,sans-serif;color:var(--navy);background:var(--gold);border-radius:99px;padding:2px 7px;margin-left:6px;letter-spacing:0}
+.pn-sos{display:flex;align-items:center;gap:14px;border-radius:22px;padding:16px;background:linear-gradient(135deg,rgba(94,211,168,.22),rgba(94,211,168,.06));border:1px solid rgba(94,211,168,.45)}
+.pn-sos .c{width:48px;height:48px;border-radius:50%;background:#5ED3A8;color:var(--navy);display:grid;place-items:center;font:900 20px Montserrat,sans-serif;flex:none}
+.pn-sos b{display:block;font:800 16px Montserrat,sans-serif}
+.pn-sos p{margin:0;font:500 12px/1.4 Inter,sans-serif;color:#c9d2ea}
+.pn-sos.alerta{background:linear-gradient(135deg,rgba(229,72,77,.35),rgba(229,72,77,.12));border-color:rgba(255,138,128,.6);cursor:pointer;text-align:left;width:100%;color:#fff}
+.pn-sos.alerta .c{background:#e5484d;color:#fff;font-size:14px}
+.pn-lst{list-style:none;margin:0;padding:0}
+.pn-lst li{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid rgba(255,255,255,.07)}
+.pn-lst li:first-child{border-top:0}
+.pn-lst .av{width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center;font:800 13px Montserrat,sans-serif;flex:none}
+.pn-lst .t{flex:1;min-width:0}
+.pn-lst b{display:block;font:700 14px Inter,sans-serif;overflow-wrap:anywhere}
+.pn-lst small{display:block;font:500 12px Inter,sans-serif;color:#aeb8d4}
+.pn-lst button,.pn-lst .bt{font:700 12px Inter,sans-serif;color:var(--navy);background:#fff;border:0;border-radius:99px;padding:8px 12px;cursor:pointer;white-space:nowrap}
+.pn-lst .bt.off{background:rgba(255,255,255,.12);color:#fff}
+.pn-lst .bt.on{background:#5ED3A8}
+.pn-btn{display:flex;align-items:center;justify-content:center;height:50px;border-radius:99px;background:var(--gold);color:var(--navy);font:800 15px Inter,sans-serif;border:0;width:100%;cursor:pointer}
+.pn-nota{margin:0 6px;font:500 12px/1.4 Inter,sans-serif;color:#aeb8d4;text-align:center}
+.pn-skel{height:120px;border-radius:22px;background:linear-gradient(90deg,#13214f,#1b2b62,#13214f);background-size:200% 100%;animation:pnSk 1.2s infinite}
+@keyframes pnSk{to{background-position:-200% 0}}
+.pn-uni{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid rgba(255,255,255,.07)}
+.pn-uni:first-child{border-top:0}
+.pn-uni .t{flex:1}
+.pn-uni b{display:block;font:700 14px Inter,sans-serif}
+.pn-uni small{display:block;font:500 12px Inter,sans-serif;color:#aeb8d4}
+.pn-dsearch{display:flex;align-items:center;gap:10px;background:#13214f;border:1px solid rgba(255,255,255,.12);border-radius:99px;padding:0 16px;height:46px}
+.pn-dsearch input{flex:1;border:0;outline:none;background:transparent;color:#fff;font:500 16px Inter,sans-serif;min-width:0}
+.pn-dsearch input::placeholder{color:#aeb8d4}
+</style>
+<section id="v-panorama" class="view" hidden><div class="pn" id="pn"><div class="pn-skel"></div><div class="pn-skel"></div></div></section>
+<section id="v-pndet" class="view" hidden><div class="pn" id="pnDet"></div></section>
+<section id="v-docs" class="view" hidden><div class="pn" id="dcs"></div></section>
+
 </main>
 
 <nav class="nav" role="tablist" aria-label="Seções">
   <button role="tab" data-v="inicio" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>Início</button>
-  <button role="tab" data-v="lancar" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M7 15h4"/></svg>Lançar</button>
-  <button role="tab" data-v="unidade" aria-selected="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14.6c1.9.7 3.1 2.5 3.5 5.4"/></svg>Unidade</button>
-  <button role="tab" data-v="cozinha" aria-selected="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11h16v3a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6v-3z"/><path d="M2 11h20"/><path d="M9 7.5c0-1 1-1.5 1-2.5M14 7.5c0-1 1-1.5 1-2.5"/></svg>Cozinha</button>
   <button role="tab" data-v="mapa" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>Mapa</button>
-  <button role="tab" data-v="evento" aria-selected="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Evento</button>
-  <button role="tab" data-v="camisetas" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M8 3l-5 3 2 5 3-1v11h8V10l3 1 2-5-5-3c-.5 1.7-2 3-4 3s-3.5-1.3-4-3z"/></svg>Camisetas</button>
-  <button role="tab" data-v="barracas" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L2 20h20L12 3z"/><path d="M12 3v17"/><path d="M12 20l-4-7"/></svg>Barracas</button>
   <button role="tab" data-v="crachas" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 3v3h6V3"/><circle cx="12" cy="11" r="2.5"/><path d="M8 17c.7-1.8 2.2-2.7 4-2.7s3.3.9 4 2.7"/></svg>Crachás</button>
   <button role="tab" data-v="cracha" aria-selected="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 3v3h6V3"/><circle cx="12" cy="11" r="2.5"/><path d="M8 17c.7-1.8 2.2-2.7 4-2.7s3.3.9 4 2.7"/></svg>Crachá</button>
+  <button role="tab" data-v="menu" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>Menu</button>
 </nav>
 
 <!-- ===== LACTEA ===== -->
@@ -1302,6 +1476,6 @@ body.navegando .sos-fab{bottom:calc(var(--safe-b) + 128px)}
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn" hidden>Desfazer</button></div>
 
 <script src="config.js"></script>
-<script src="app.js?v=30"></script>
+<script src="app.js?v=31"></script>
 </body>
 </html>
