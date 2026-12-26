@@ -1923,7 +1923,7 @@ function bbParseRef(q){
   return { b, c, v };
 }
 async function loadBiblia(){
-  bbPlanoRender();
+  bbPlanoRender(); $("bbPlan").hidden = true;
   try { await bbCarregar(); }
   catch (e) { $("bbTxt").innerHTML = '<p class="muted">Não consegui abrir a Bíblia. Conecte-se à internet uma vez para ela ficar guardada no celular.</p>'; return; }
   if (bbAlvo) { bbPos = { b: bbAlvo.b, c: bbAlvo.c }; }
@@ -1933,6 +1933,7 @@ function bbRender(vAlvo){
   const L = bbLivro(bbPos.b), cap = L[3][bbPos.c] || [], favs = new Set(bbFavs());
   store.set("luminar_bb_pos", JSON.stringify(bbPos));
   $("bbLivro").textContent = `${L[1]} ${bbPos.c + 1} ▾`;
+  $("bbPlan").hidden = L[0] !== "JOS";
   const plano = L[0] === "JOS" && bbPlanoAtivo();
   const lido = plano && bbLidos().includes(bbPos.c + 1);
   $("bbTxt").innerHTML = `<h2>${esc(L[1])} ${bbPos.c + 1}</h2>` + cap.map((t, i) => t ? `<p data-v="${i + 1}" class="${favs.has(bbFavKey(bbPos.b, bbPos.c, i + 1)) ? "fav" : ""}"><sup>${i + 1}</sup>${esc(t)}</p>` : "").join("") +
@@ -1959,9 +1960,9 @@ bbZoom(0);
 $("bbMenos").addEventListener("click", () => bbZoom(-0.1)); $("bbMais").addEventListener("click", () => bbZoom(0.1));
 // escolher livro e capítulo
 function bbGradeLivros(){
-  const btn = (x, i) => `<button type="button" data-bl="${i}">${esc(x[2])}</button>`;
+  const btn = (x, i) => `<button type="button" data-bl="${i}"${i === bbPos.b ? ' class="atual"' : ""}>${esc(x[1])}</button>`;
   $("bbLivT").textContent = "Escolha o livro";
-  $("bbGrade").innerHTML = `<h4>Antigo Testamento</h4><div class="bb-gr">${BB.livros.slice(0, 39).map((x, i) => btn(x, i)).join("")}</div><h4>Novo Testamento</h4><div class="bb-gr">${BB.livros.slice(39).map((x, i) => btn(x, i + 39)).join("")}</div>`;
+  $("bbGrade").innerHTML = `<h4>Antigo Testamento</h4><div class="bb-gr nomes">${BB.livros.slice(0, 39).map((x, i) => btn(x, i)).join("")}</div><h4>Novo Testamento</h4><div class="bb-gr nomes">${BB.livros.slice(39).map((x, i) => btn(x, i + 39)).join("")}</div>`;
 }
 $("bbLivro").addEventListener("click", async () => { try { await bbCarregar(); } catch (e) { return; } bbGradeLivros(); $("bbLivBg").hidden = false; });
 $("bbGrade").addEventListener("click", e => {

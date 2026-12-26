@@ -661,6 +661,8 @@ body.navegando .sos-fab{bottom:calc(var(--safe-b) + 128px)}
 .bb-gr{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .bb-gr button{min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font:700 13px Inter,sans-serif;cursor:pointer;padding:2px}
 .bb-gr.caps{grid-template-columns:repeat(6,1fr)}
+.bb-gr.nomes{grid-template-columns:1fr 1fr}.bb-gr.nomes button{text-align:left;padding:8px 12px;font-size:14px}
+.bb-gr button.atual{background:#F5C518;border-color:#F5C518;color:#0B1638}
 .bb-vs-tx{font:500 16px/1.6 Georgia,serif;margin:4px 0 14px}
 .bb-vs-acts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}.bb-vs-acts .btn{margin:0;padding:12px 6px;font-size:13px;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center}
 .btn.sec{background:var(--soft);color:var(--ink)}
@@ -769,7 +771,7 @@ body.navegando .sos-fab{bottom:calc(var(--safe-b) + 128px)}
 
 <!-- ===== BÍBLIA ===== -->
 <section id="v-biblia" class="view" hidden>
-  <div class="card bb-plan" id="bbPlan"></div>
+  <div class="card bb-plan" id="bbPlan" hidden></div>
   <div class="bb-bar">
     <button type="button" class="bb-sel" id="bbLivro" aria-haspopup="dialog">Josué 1 ▾</button>
     <button type="button" class="bb-a" id="bbMenos" aria-label="Diminuir a letra">A−</button>
@@ -1285,6 +1287,6 @@ body.navegando .sos-fab{bottom:calc(var(--safe-b) + 128px)}
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn" hidden>Desfazer</button></div>
 
 <script src="config.js"></script>
-<script src="app.js?v=28"></script>
+<script src="app.js?v=29"></script>
 </body>
 </html>
