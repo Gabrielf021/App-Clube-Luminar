@@ -1,13 +1,17 @@
 // Luminar DSA — cache para abrir o app sem internet
-const CACHE = "luminar-v27";
+const CACHE = "luminar-v28";
 const TILES = "luminar-tiles-v1";
+const BIBLIA = "luminar-biblia-v1";   // a Bíblia fica guardada entre as versões do app
 const SHELL = ["./", "index.html", "app.js", "config.js", "logo.jpg", "icon-180.png", "icon-192.png", "icon-512.png", "manifest.webmanifest", "vendor/qrcode.js", "vendor/jsqr.js", "vendor/leaflet/leaflet.js", "vendor/leaflet-rotate/leaflet-rotate.js", "vendor/leaflet/leaflet.css"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
-self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== TILES && k !== "luminar-auth").map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== TILES && k !== BIBLIA && k !== "luminar-auth").map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== "GET") return;
-  if (url.origin === location.origin) {
+  if (url.origin === location.origin && url.pathname.includes("/biblia/")) {
+    // texto da Bíblia: guardado no celular (funciona sem internet); o nome do arquivo muda se o texto mudar
+    e.respondWith(caches.open(BIBLIA).then(c => c.match(req, { ignoreSearch: true }).then(r => r || fetch(req).then(n => { if (n.ok) c.put(req, n.clone()); return n; }))));
+  } else if (url.origin === location.origin) {
     // rede primeiro (sempre a versão mais nova), cópia salva se estiver sem internet
     e.respondWith(fetch(req, { cache: "no-cache" }).then(r => { if (r.ok) { const c = r.clone(); caches.open(CACHE).then(x => x.put(req, c)); } return r; })
       .catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || caches.match("index.html"))));

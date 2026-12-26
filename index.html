@@ -218,6 +218,7 @@ fieldset.f{border:0;margin:0 0 14px;padding:0}
   </div>
   <button class="tile wide pres" type="button" data-go="unidade" id="tPresT" hidden><span id="tPresL">Presença</span><b class="wt" id="tPres">–</b><em id="tPresF">Toque para ver por unidade ›</em></button>
   <div class="atalhos" id="iAtalhos"></div>
+  <button class="card verso" type="button" id="iVerso"><span class="vs-k">Versículo do Campori · Josué 1:9</span><span class="vs-t">“Olha que te mando que te esforces e sejas valente: não temas nem desmaies, porque o SENHOR teu Deus será contigo onde quer que fores.”</span><span class="vs-p" id="iPlano">Plano de leitura: Josué até o Campori ›</span></button>
   <button class="tile wide" type="button" data-go="onibus"><span>Ônibus · 46 lugares</span><b class="wt" id="tOnib">Quem senta onde</b><em>Toque para abrir ›</em></button>
   <button class="tile wide" type="button" data-go="provas"><span>Provas DSA</span><b class="wt">Responsáveis, portas e ensaios</b><em>Toque para abrir ›</em></button>
   <div class="card"><h2>Cronograma até o Campori</h2><ul class="tl" id="iTl"><li><div class="skel" style="grid-column:1/-1"></div></li></ul></div>
@@ -621,6 +622,49 @@ body.navegando .sos-fab{bottom:calc(var(--safe-b) + 128px)}
 .as-tipo .c input:checked+span{background:#1c7ed6;border-color:#1c7ed6;color:#fff}
 .as-tipo .d input:checked+span{background:#F08C00;border-color:#F08C00;color:#fff}
 .as-tipo input:focus-visible+span{outline:3px solid #F5C518;outline-offset:2px}
+
+/* Bíblia */
+.verso{display:block;width:100%;text-align:left;border:0;cursor:pointer;background:linear-gradient(135deg,#13214f,#0B1638);color:#fff;border:1px solid rgba(245,197,24,.35)}
+.verso .vs-k{display:block;font:800 11px Inter,sans-serif;letter-spacing:.8px;text-transform:uppercase;color:#F5C518}
+.verso .vs-t{display:block;font:600 16px/1.45 Georgia,"Times New Roman",serif;margin:8px 0 10px}
+.verso .vs-p{display:block;font:700 13px Inter,sans-serif;color:#c9d2ea}
+.bb-plan h2{margin:0 0 4px}.bb-plan p{margin:0 0 10px;color:var(--muted);font-size:14px}
+.bb-chips{display:flex;flex-wrap:wrap;gap:6px}
+.bb-chips button{min-width:38px;height:38px;border-radius:10px;border:2px solid #d5dbe8;background:#fff;color:#0B1638;font:800 14px Inter,sans-serif;cursor:pointer}
+.bb-chips button.lido{background:#1f7a45;border-color:#1f7a45;color:#fff}
+.bb-chips button.hoje{border-color:#F5C518;box-shadow:0 0 0 2px rgba(245,197,24,.35)}
+.bb-plan .btn{margin-top:12px}
+.bb-bar{display:flex;gap:8px;margin:0 0 10px}
+.bb-sel{flex:1;min-height:48px;border-radius:14px;border:0;background:#F5C518;color:#0B1638;font:800 17px Montserrat,sans-serif;text-align:left;padding:0 16px;cursor:pointer}
+.bb-a{width:52px;min-height:48px;border-radius:14px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.12);color:#fff;font:800 15px Inter,sans-serif;cursor:pointer}
+.bb-q::placeholder{color:rgba(255,255,255,.6)}
+.bb-q{width:100%;min-height:46px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;padding:0 12px;font:500 15px Inter,sans-serif;margin-bottom:10px}
+.bb-txt{font-family:Georgia,"Times New Roman",serif;line-height:1.7;font-size:calc(17px * var(--bbz,1))}
+.bb-txt h2{font-family:Montserrat,sans-serif;font-size:20px;margin:0 0 10px}
+.bb-txt p{margin:0 0 10px;cursor:pointer;border-radius:8px;padding:2px 4px;-webkit-tap-highlight-color:transparent}
+.bb-txt p sup{font:800 11px Inter,sans-serif;color:#9a7b00;margin-right:5px;vertical-align:2px}
+.bb-txt p.fav{background:rgba(245,197,24,.16)}
+.bb-txt p.alvo{background:rgba(245,197,24,.38);transition:background 1.5s}
+.bb-txt .lido-btn{margin-top:14px;font-family:Inter,sans-serif}
+.bb-nav{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;margin:4px 0 14px}
+.bb-nav button:disabled{opacity:.35}
+.bb-nav button{min-height:46px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.12);color:#fff;font:700 14px Inter,sans-serif;cursor:pointer}
+.bb-nav a{font:700 13px Inter,sans-serif;color:#F5C518;text-decoration:none;padding:12px 6px}
+.bb-res ul{list-style:none;margin:0;padding:0}
+.bb-res li{padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer;font-size:14px;line-height:1.45}
+.bb-res li b{display:block;font-size:13px;color:#9a7b00}
+.bb-res mark{background:rgba(245,197,24,.45);color:inherit;border-radius:3px}
+.bb-fav{list-style:none;margin:0;padding:0}.bb-fav li{padding:9px 0;border-bottom:1px solid var(--line);font-size:14px;cursor:pointer}.bb-fav li b{color:#9a7b00;margin-right:6px}
+.bb-cred{font-size:11px;line-height:1.5;color:#9aa4bf;margin:6px 4px 20px}
+.bb-livros{max-height:82vh;overflow:auto}
+.bb-livros h4{margin:12px 0 6px;font:800 12px Inter,sans-serif;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)}
+.bb-gr{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.bb-gr button{min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font:700 13px Inter,sans-serif;cursor:pointer;padding:2px}
+.bb-gr.caps{grid-template-columns:repeat(6,1fr)}
+.bb-vs-tx{font:500 16px/1.6 Georgia,serif;margin:4px 0 14px}
+.bb-vs-acts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}.bb-vs-acts .btn{margin:0;padding:12px 6px;font-size:13px;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center}
+.btn.sec{background:var(--soft);color:var(--ink)}
+.lx-body a.bbref{color:#9a7b00;font-weight:700;text-decoration:underline;cursor:pointer}
 </style>
 <section id="v-mapa" class="view" hidden>
   <div id="map" role="application" aria-label="Mapa do Parque do Peão"></div>
@@ -721,6 +765,49 @@ body.navegando .sos-fab{bottom:calc(var(--safe-b) + 128px)}
     <button class="linkb" id="asDel" type="button" style="width:100%;margin-top:6px;color:var(--no)" hidden>Liberar este lugar</button>
     <button class="linkb muted" id="asX" type="button" style="width:100%;margin-top:2px">Cancelar</button>
   </form>
+</div>
+
+<!-- ===== BÍBLIA ===== -->
+<section id="v-biblia" class="view" hidden>
+  <div class="card bb-plan" id="bbPlan"></div>
+  <div class="bb-bar">
+    <button type="button" class="bb-sel" id="bbLivro" aria-haspopup="dialog">Josué 1 ▾</button>
+    <button type="button" class="bb-a" id="bbMenos" aria-label="Diminuir a letra">A−</button>
+    <button type="button" class="bb-a" id="bbMais" aria-label="Aumentar a letra">A+</button>
+  </div>
+  <input id="bbQ" class="bb-q" type="search" placeholder="Buscar palavra ou referência (ex.: Josué 1:9)" autocomplete="off" aria-label="Buscar na Bíblia">
+  <div class="card bb-res" id="bbRes" hidden></div>
+  <article class="card bb-txt" id="bbTxt" aria-live="polite"><p class="muted">Abrindo a Bíblia…</p></article>
+  <div class="bb-nav">
+    <button type="button" id="bbAnt">‹ Anterior</button>
+    <a id="bbAra" target="_blank" rel="noopener noreferrer">Ler na ARA ↗</a>
+    <button type="button" id="bbProx">Próximo ›</button>
+  </div>
+  <div class="card" id="bbFavC" hidden><h2>Meus favoritos</h2><ul class="bb-fav" id="bbFav"></ul></div>
+  <p class="bb-cred">Texto: Bíblia Livre (BLIVRE), Copyright © Diego Santos, Mario Sérgio e Marco Teles — Licença Creative Commons Atribuição 4.0 Brasil. Funciona sem internet. “Ler na ARA” abre a Almeida Revista e Atualizada (© Sociedade Bíblica do Brasil) no YouVersion e precisa de internet.</p>
+</section>
+
+<div class="sheet-bg" id="bbLivBg" hidden>
+  <div class="sheet bb-livros" role="dialog" aria-modal="true" aria-labelledby="bbLivT">
+    <div class="grab"></div>
+    <h3 id="bbLivT">Escolha o livro</h3>
+    <div id="bbGrade"></div>
+    <button class="linkb muted" id="bbLivX" type="button" style="width:100%;margin-top:8px">Fechar</button>
+  </div>
+</div>
+
+<div class="sheet-bg" id="bbVsBg" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="bbVsT">
+    <div class="grab"></div>
+    <h3 id="bbVsT">Josué 1:9</h3>
+    <p class="bb-vs-tx" id="bbVsTx"></p>
+    <div class="bb-vs-acts">
+      <button type="button" class="btn" id="bbVsFav">☆ Favoritar</button>
+      <button type="button" class="btn sec" id="bbVsCop">Copiar</button>
+      <a class="btn sec" id="bbVsAra" target="_blank" rel="noopener noreferrer">Ler na ARA ↗</a>
+    </div>
+    <button class="linkb muted" id="bbVsX" type="button" style="width:100%;margin-top:6px">Fechar</button>
+  </div>
 </div>
 <div class="sheet-bg" id="ptSheetBg" hidden>
   <form class="sheet" id="ptForm" role="dialog" aria-modal="true" aria-labelledby="ptTitle" novalidate>
@@ -1198,6 +1285,6 @@ body.navegando .sos-fab{bottom:calc(var(--safe-b) + 128px)}
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn" hidden>Desfazer</button></div>
 
 <script src="config.js"></script>
-<script src="app.js?v=27"></script>
+<script src="app.js?v=28"></script>
 </body>
 </html>

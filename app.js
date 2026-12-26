@@ -15,7 +15,7 @@ store.del("luminar_pin");
 const perfil = () => (SES && SES.perfil) || "";
 const ehDirecao = () => perfil() === "Direção";
 const NAV = { "Direção": ["inicio", "lancar", "mapa", "camisetas", "barracas", "crachas"], "Diretoria": ["inicio", "unidade", "mapa", "evento", "cracha"], "Apoio": ["inicio", "cozinha", "mapa", "evento", "cracha"] };
-const PODE = { "Diretoria": ["inicio", "unidade", "mapa", "evento", "cracha", "provas", "cozinha", "checklist", "avisos", "onibus"], "Apoio": ["inicio", "cozinha", "mapa", "evento", "cracha", "checklist", "avisos", "onibus", "provas"] };
+const PODE = { "Diretoria": ["biblia", "inicio", "unidade", "mapa", "evento", "cracha", "provas", "cozinha", "checklist", "avisos", "onibus"], "Apoio": ["biblia", "inicio", "cozinha", "mapa", "evento", "cracha", "checklist", "avisos", "onibus", "provas"] };
 const pode = v => ehDirecao() || (PODE[perfil()] || []).includes(v);
 async function tkSW(t){ try { const c = await caches.open("luminar-auth"); const u = k => new URL(k, location.href).href; if (t) { await c.put(u("tk-luminar"), new Response(t)); await c.put(u("api-luminar"), new Response(API)); } else { await c.delete(u("tk-luminar")); } } catch (e) {} }
 
@@ -124,7 +124,7 @@ $("gateForm").addEventListener("submit", async e => {
 $("logout").addEventListener("click", async () => { const b = $("logout"); b.disabled = true; await desativarPush(); store.del("luminar_bio"); b.disabled = false; sairSessao("Digite o seu PIN pessoal para entrar."); });
 
 /* ---------- navegação ---------- */
-const TITLES = { onibus:"Ônibus", inicio:"Início", lancar:"Pagamentos", painel:"Painel do Campori", camisetas:"Camisetas", barracas:"Barracas", crachas:"Crachás", provas:"Provas DSA", mapa:"Mapa do Parque", unidade:"Minha unidade", evento:"Campori DSA", cozinha:"Cozinha", checklist:"O que levar", avisos:"Avisos", acessos:"Acessos", cracha:"Meu crachá" };
+const TITLES = { biblia:"Bíblia", onibus:"Ônibus", inicio:"Início", lancar:"Pagamentos", painel:"Painel do Campori", camisetas:"Camisetas", barracas:"Barracas", crachas:"Crachás", provas:"Provas DSA", mapa:"Mapa do Parque", unidade:"Minha unidade", evento:"Campori DSA", cozinha:"Cozinha", checklist:"O que levar", avisos:"Avisos", acessos:"Acessos", cracha:"Meu crachá" };
 let view = "inicio";
 const loaded = {};
 let pilha = [];
@@ -168,6 +168,7 @@ const VIEW_ACAO = { onibus: "onibus", mapa: "mapa", inicio: "inicio", lancar: "p
 function carregarView(v){
   if (v === "inicio") return loadInicio();
   if (v === "onibus") return loadOnibus();
+  if (v === "biblia") return loadBiblia();
   if (v === "lancar") return loadLanc();
   if (v === "barracas") return loadBarr();
   if (v === "provas") return loadProvas();
@@ -777,7 +778,7 @@ function lxDraw(pending){
     B.innerHTML = `<div class="lx-hello"><span class="lx-logo" style="margin:0 auto;width:64px;height:64px;border-radius:20px"><svg width="40" height="40" viewBox="0 0 32 32" fill="none"><ellipse cx="16" cy="16" rx="13" ry="5.5" transform="rotate(-25 16 16)" stroke="#F5C518" stroke-width="1.8"/><ellipse cx="16" cy="16" rx="8" ry="3" transform="rotate(-25 16 16)" stroke="#c9d2ea" stroke-width="1.4" opacity=".8"/><circle cx="16" cy="16" r="3" fill="#fff"/></svg></span><b>${ehSabado() ? "Feliz Sábado! Eu sou a Lactea." : "Oi! Eu sou a Lactea."}</b><p>Conheço o clube, as planilhas do Campori e o manual das provas, e posso pesquisar no Google (com o Desbrava7 para especialidades e classes). Pergunte o que precisar.</p><div class="lx-sug">${(ehDirecao() ? LX_SUG : LX_SUG_D).map(s => `<button type="button">${esc(s)}</button>`).join("")}</div></div>`;
     return;
   }
-  B.innerHTML = lxMsgs.map(m => `<div class="msg ${m.role === "user" ? "u" : "a"}${m.err ? " err" : ""}">${m.role === "user" ? esc(m.texto).replace(/\n/g, "<br>") : lxMd(m.texto) + lxSrc(m.fontes)}</div>`).join("") + (pending ? '<div class="msg a"><span class="dots" aria-label="Lactea está pensando"><i></i><i></i><i></i></span></div>' : "");
+  B.innerHTML = lxMsgs.map(m => `<div class="msg ${m.role === "user" ? "u" : "a"}${m.err ? " err" : ""}">${m.role === "user" ? esc(m.texto).replace(/\n/g, "<br>") : bbLinkar(lxMd(m.texto)) + lxSrc(m.fontes)}</div>`).join("") + (pending ? '<div class="msg a"><span class="dots" aria-label="Lactea está pensando"><i></i><i></i><i></i></span></div>' : "");
   B.scrollTop = B.scrollHeight;
 }
 function lxSave(){ store.set("luminar_lactea", JSON.stringify(lxMsgs.slice(-30))); }
@@ -1299,10 +1300,11 @@ const ICON = {
   checklist: '<path d="M10 6h10M10 12h10M10 18h10"/><path d="M3.5 6l1.5 1.5 2.5-3M3.5 12l1.5 1.5 2.5-3M3.5 18l1.5 1.5 2.5-3"/>',
   acessos: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/>',
   provas: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
+  biblia: '<path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H19v17H7.5A2.5 2.5 0 0 0 5 21.5z"/><path d="M5 21.5V4.5M12 6v7M9.5 8.5h5"/>',
   onibus: '<rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M8 18v3M16 18v3"/><circle cx="8" cy="14.5" r=".8"/><circle cx="16" cy="14.5" r=".8"/>'
 };
-const ATALHO_NOME = { onibus: "Ônibus", avisos: "Avisos", unidade: "Unidades", evento: "Evento", cozinha: "Cozinha", checklist: "O que levar", acessos: "Acessos", provas: "Provas" };
-const ATALHOS = { "Direção": ["avisos", "unidade", "evento", "cozinha", "checklist", "acessos"], "Diretoria": ["avisos", "cozinha", "checklist"], "Apoio": ["avisos", "checklist", "provas"] };
+const ATALHO_NOME = { biblia: "Bíblia", onibus: "Ônibus", avisos: "Avisos", unidade: "Unidades", evento: "Evento", cozinha: "Cozinha", checklist: "O que levar", acessos: "Acessos", provas: "Provas" };
+const ATALHOS = { "Direção": ["biblia", "avisos", "unidade", "evento", "cozinha", "checklist", "acessos"], "Diretoria": ["biblia", "avisos", "cozinha", "checklist"], "Apoio": ["biblia", "avisos", "checklist", "provas"] };
 function aplicarPerfil(){
   const p = perfil() || "Diretoria", nav = NAV[p] || NAV.Diretoria;
   document.querySelectorAll(".nav button").forEach(b => { b.hidden = !nav.includes(b.dataset.v); });
@@ -1886,9 +1888,198 @@ $("asForm").addEventListener("submit", e => {
 });
 $("asDel").addEventListener("click", () => gravarAssento(onbSel, "", ""));
 
+/* ---------- BÍBLIA (Bíblia Livre, guardada no celular: funciona sem internet) ---------- */
+const BB_ARQ = "biblia/blivre-2018.json";
+let BB = null, bbPromessa = null, bbIdx = null, bbPos = { b: 5, c: 0 }, bbAlvo = null, bbVs = null;
+try { const p = JSON.parse(store.get("luminar_bb_pos") || "null"); if (p && p.b >= 0) bbPos = p; } catch (e) {}
+const bbNorm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+function bbCarregar(){
+  if (BB) return Promise.resolve(BB);
+  if (!bbPromessa) bbPromessa = fetch(BB_ARQ).then(r => { if (!r.ok) throw new Error("http " + r.status); return r.json(); }).then(d => (BB = d)).catch(e => { bbPromessa = null; throw e; });
+  return bbPromessa;
+}
+const bbLivro = b => BB.livros[b];
+const bbRefTxt = (b, c, v) => `${bbLivro(b)[1]} ${c + 1}${v ? ":" + v : ""}`;
+const bbAraUrl = (b, c, v) => `https://www.bible.com/bible/1608/${bbLivro(b)[0]}.${c + 1}${v ? "." + v : ""}.ARA`;
+const bbFavs = () => { try { return JSON.parse(store.get("luminar_bb_fav") || "[]"); } catch (e) { return []; } };
+const bbFavKey = (b, c, v) => `${b}.${c}.${v}`;
+// "Josué 1:9", "js 1 9", "1 Sm 3", "salmo 23" → {b, c, v}
+function bbAcharLivro(t){
+  const n = bbNorm(t).replace(/\s+/g, "").replace(/\.$/, "");
+  if (!n) return -1;
+  const L = BB.livros, exato = String(t).toLowerCase().replace(/\s+/g, "").replace(/\.$/, "");
+  // com acento primeiro ("Jó" = Jó, "Jo" = João), depois sem acento
+  let i = L.findIndex(x => x[1].toLowerCase().replace(/\s+/g, "") === exato || x[2].toLowerCase().replace(/\s+/g, "") === exato);
+  if (i < 0) i = L.findIndex(x => bbNorm(x[1]).replace(/\s+/g, "") === n || bbNorm(x[2]).replace(/\s+/g, "") === n);
+  if (i < 0 && /^salmo$/.test(n)) i = L.findIndex(x => x[0] === "PSA");
+  if (i < 0 && n.length >= 2) i = L.findIndex(x => bbNorm(x[1]).replace(/\s+/g, "").startsWith(n));
+  return i;
+}
+function bbParseRef(q){
+  const m = String(q).trim().match(/^([1-3]?\s*[a-zA-ZÀ-ÿ.]+(?:\s+[a-zA-ZÀ-ÿ]+)?)\s*(\d{1,3})(?:\s*[:.,]\s*(\d{1,3})|\s+(\d{1,3}))?$/);
+  if (!m) return null;
+  const b = bbAcharLivro(m[1]); if (b < 0) return null;
+  const c = Math.min(+m[2], bbLivro(b)[3].length) - 1; const v = +(m[3] || m[4] || 0);
+  return { b, c, v };
+}
+async function loadBiblia(){
+  bbPlanoRender();
+  try { await bbCarregar(); }
+  catch (e) { $("bbTxt").innerHTML = '<p class="muted">Não consegui abrir a Bíblia. Conecte-se à internet uma vez para ela ficar guardada no celular.</p>'; return; }
+  if (bbAlvo) { bbPos = { b: bbAlvo.b, c: bbAlvo.c }; }
+  bbRender(bbAlvo && bbAlvo.v); bbAlvo = null; bbFavRender();
+}
+function bbRender(vAlvo){
+  const L = bbLivro(bbPos.b), cap = L[3][bbPos.c] || [], favs = new Set(bbFavs());
+  store.set("luminar_bb_pos", JSON.stringify(bbPos));
+  $("bbLivro").textContent = `${L[1]} ${bbPos.c + 1} ▾`;
+  const plano = L[0] === "JOS" && bbPlanoAtivo();
+  const lido = plano && bbLidos().includes(bbPos.c + 1);
+  $("bbTxt").innerHTML = `<h2>${esc(L[1])} ${bbPos.c + 1}</h2>` + cap.map((t, i) => t ? `<p data-v="${i + 1}" class="${favs.has(bbFavKey(bbPos.b, bbPos.c, i + 1)) ? "fav" : ""}"><sup>${i + 1}</sup>${esc(t)}</p>` : "").join("") +
+    (plano ? `<button type="button" class="btn lido-btn" id="bbLido">${lido ? "✓ Capítulo lido (toque para desmarcar)" : "Marcar Josué " + (bbPos.c + 1) + " como lido"}</button>` : "");
+  $("bbAra").href = bbAraUrl(bbPos.b, bbPos.c);
+  $("bbAnt").disabled = bbPos.b === 0 && bbPos.c === 0;
+  $("bbProx").disabled = bbPos.b === BB.livros.length - 1 && bbPos.c === L[3].length - 1;
+  const el = vAlvo && document.querySelector(`#bbTxt p[data-v="${vAlvo}"]`);
+  if (el) { el.classList.add("alvo"); setTimeout(() => el.scrollIntoView({ block: "center", behavior: "smooth" }), 60); setTimeout(() => el.classList.remove("alvo"), 2500); }
+  else if (!vAlvo) window.scrollTo({ top: 0 });
+}
+function bbIr(delta){
+  let { b, c } = bbPos; c += delta;
+  if (c < 0) { if (b === 0) return; b--; c = bbLivro(b)[3].length - 1; }
+  else if (c >= bbLivro(b)[3].length) { if (b === BB.livros.length - 1) return; b++; c = 0; }
+  bbPos = { b, c }; bbRender();
+}
+$("bbAnt").addEventListener("click", () => bbIr(-1));
+$("bbProx").addEventListener("click", () => bbIr(1));
+// tamanho da letra
+let bbZ = +(store.get("luminar_bb_z") || 1);
+const bbZoom = d => { bbZ = Math.min(1.6, Math.max(0.8, Math.round((bbZ + d) * 10) / 10)); store.set("luminar_bb_z", String(bbZ)); $("bbTxt").style.setProperty("--bbz", bbZ); };
+bbZoom(0);
+$("bbMenos").addEventListener("click", () => bbZoom(-0.1)); $("bbMais").addEventListener("click", () => bbZoom(0.1));
+// escolher livro e capítulo
+function bbGradeLivros(){
+  const btn = (x, i) => `<button type="button" data-bl="${i}">${esc(x[2])}</button>`;
+  $("bbLivT").textContent = "Escolha o livro";
+  $("bbGrade").innerHTML = `<h4>Antigo Testamento</h4><div class="bb-gr">${BB.livros.slice(0, 39).map((x, i) => btn(x, i)).join("")}</div><h4>Novo Testamento</h4><div class="bb-gr">${BB.livros.slice(39).map((x, i) => btn(x, i + 39)).join("")}</div>`;
+}
+$("bbLivro").addEventListener("click", async () => { try { await bbCarregar(); } catch (e) { return; } bbGradeLivros(); $("bbLivBg").hidden = false; });
+$("bbGrade").addEventListener("click", e => {
+  const l = e.target.closest("[data-bl]"), c = e.target.closest("[data-bc]");
+  if (l) { const b = +l.dataset.bl, n = bbLivro(b)[3].length; if (n === 1) { bbPos = { b, c: 0 }; $("bbLivBg").hidden = true; bbRender(); return; }
+    $("bbLivT").textContent = bbLivro(b)[1]; $("bbGrade").innerHTML = `<div class="bb-gr caps">${Array.from({ length: n }, (_, i) => `<button type="button" data-bc="${b}.${i}">${i + 1}</button>`).join("")}</div>`; return; }
+  if (c) { const [b, k] = c.dataset.bc.split(".").map(Number); bbPos = { b, c: k }; $("bbLivBg").hidden = true; bbRender(); }
+});
+$("bbLivX").addEventListener("click", () => { $("bbLivBg").hidden = true; });
+$("bbLivBg").addEventListener("click", e => { if (e.target === $("bbLivBg")) $("bbLivBg").hidden = true; });
+// versículo: favoritar, copiar, ler na ARA
+$("bbTxt").addEventListener("click", e => {
+  if (e.target.closest("#bbLido")) { bbMarcarLido(bbPos.c + 1); bbRender(); bbPlanoRender(); return; }
+  const p = e.target.closest("p[data-v]"); if (!p) return;
+  const v = +p.dataset.v; bbVs = { b: bbPos.b, c: bbPos.c, v };
+  $("bbVsT").textContent = bbRefTxt(bbVs.b, bbVs.c, v);
+  $("bbVsTx").textContent = bbLivro(bbVs.b)[3][bbVs.c][v - 1];
+  $("bbVsFav").textContent = bbFavs().includes(bbFavKey(bbVs.b, bbVs.c, v)) ? "★ Tirar dos favoritos" : "☆ Favoritar";
+  $("bbVsAra").href = bbAraUrl(bbVs.b, bbVs.c, v);
+  $("bbVsBg").hidden = false;
+});
+const bbVsFechar = () => { $("bbVsBg").hidden = true; };
+$("bbVsX").addEventListener("click", bbVsFechar);
+$("bbVsBg").addEventListener("click", e => { if (e.target === $("bbVsBg")) bbVsFechar(); });
+$("bbVsFav").addEventListener("click", () => {
+  const k = bbFavKey(bbVs.b, bbVs.c, bbVs.v), f = bbFavs(), i = f.indexOf(k);
+  if (i >= 0) f.splice(i, 1); else f.unshift(k);
+  store.set("luminar_bb_fav", JSON.stringify(f.slice(0, 200))); bbVsFechar(); bbRender(); bbFavRender();
+  toast(i >= 0 ? "Tirado dos favoritos." : "Guardado nos favoritos.");
+});
+$("bbVsCop").addEventListener("click", async () => {
+  const t = `“${bbLivro(bbVs.b)[3][bbVs.c][bbVs.v - 1]}” — ${bbRefTxt(bbVs.b, bbVs.c, bbVs.v)} (BLIVRE)`;
+  try { await navigator.clipboard.writeText(t); toast("Versículo copiado."); } catch (e) { toast("Não consegui copiar neste celular.", true); }
+  bbVsFechar();
+});
+function bbFavRender(){
+  const f = bbFavs(); $("bbFavC").hidden = !f.length || !BB;
+  if (!BB || !f.length) return;
+  $("bbFav").innerHTML = f.slice(0, 30).map(k => { const [b, c, v] = k.split(".").map(Number); const t = (bbLivro(b)[3][c] || [])[v - 1] || "";
+    return `<li data-ir="${k}"><b>${esc(bbRefTxt(b, c, v))}</b>${esc(t.length > 110 ? t.slice(0, 110) + "…" : t)}</li>`; }).join("");
+}
+$("bbFav").addEventListener("click", e => { const li = e.target.closest("[data-ir]"); if (!li) return; const [b, c, v] = li.dataset.ir.split(".").map(Number); bbPos = { b, c }; bbRender(v); });
+// busca: referência ou palavras
+let bbBuscaT;
+$("bbQ").addEventListener("input", () => { clearTimeout(bbBuscaT); bbBuscaT = setTimeout(bbBuscar, 250); });
+$("bbQ").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); clearTimeout(bbBuscaT); bbBuscar(true); } });
+async function bbBuscar(enter){
+  const q = $("bbQ").value.trim(), R = $("bbRes");
+  if (q.length < 2) { R.hidden = true; return; }
+  try { await bbCarregar(); } catch (e) { return; }
+  const ref = bbParseRef(q);
+  if (ref && (enter || /\d/.test(q))) {
+    R.hidden = false;
+    R.innerHTML = `<ul><li data-ref="${ref.b}.${ref.c}.${ref.v}"><b>Ir para ${esc(bbRefTxt(ref.b, ref.c, ref.v))}</b>${ref.v ? esc((bbLivro(ref.b)[3][ref.c] || [])[ref.v - 1] || "") : "Abrir o capítulo"}</li></ul>`;
+    if (enter) { bbPos = { b: ref.b, c: ref.c }; R.hidden = true; $("bbQ").value = ""; bbRender(ref.v); }
+    return;
+  }
+  if (!bbIdx) { bbIdx = []; BB.livros.forEach((L, b) => L[3].forEach((cap, c) => cap.forEach((t, v) => { if (t) bbIdx.push([b, c, v + 1, bbNorm(t)]); }))); }
+  const pal = bbNorm(q).split(/\s+/).filter(w => w.length > 1);
+  if (!pal.length) { R.hidden = true; return; }
+  const achados = [];
+  for (const x of bbIdx) { if (pal.every(w => x[3].includes(w))) { achados.push(x); if (achados.length >= 60) break; } }
+  R.hidden = false;
+  if (!achados.length) { R.innerHTML = `<p class="muted" style="margin:0">Nada encontrado para “${esc(q)}”.</p>`; return; }
+  const marca = t => { let h = esc(t); pal.forEach(w => { h = h.replace(new RegExp(`(${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").split("").map(ch => ({ a: "[aáàâã]", e: "[eéê]", i: "[ií]", o: "[oóôõ]", u: "[uúü]", c: "[cç]" }[ch] || ch)).join("")})`, "gi"), "<mark>$1</mark>"); }); return h; };
+  R.innerHTML = `<p class="muted" style="margin:0 0 6px;font-size:13px">${achados.length >= 60 ? "Primeiros 60 resultados" : achados.length + (achados.length === 1 ? " resultado" : " resultados")}</p><ul>${achados.map(([b, c, v]) => `<li data-ref="${b}.${c}.${v}"><b>${esc(bbRefTxt(b, c, v))}</b>${marca(bbLivro(b)[3][c][v - 1])}</li>`).join("")}</ul>`;
+}
+$("bbRes").addEventListener("click", e => { const li = e.target.closest("[data-ref]"); if (!li) return; const [b, c, v] = li.dataset.ref.split(".").map(Number); bbPos = { b, c }; $("bbRes").hidden = true; $("bbQ").value = ""; bbRender(v); });
+// abrir a Bíblia direto num versículo (Início, Lactea, plano)
+function bbAbrir(b, c, v){ bbAlvo = { b, c, v }; if (view === "biblia" && BB) { bbPos = { b, c }; bbRender(v); bbAlvo = null; } else go("biblia"); }
+
+/* plano de leitura: Josué até o Campori (24 capítulos, 26/12 a 10/01) */
+const BB_PLANO = { ini: "2026-12-26", dias: 16, caps: 24 };
+const bbLidos = () => { try { return JSON.parse(store.get("luminar_bb_plano") || "[]"); } catch (e) { return []; } };
+function bbMarcarLido(n){ const l = bbLidos(), i = l.indexOf(n); if (i >= 0) l.splice(i, 1); else l.push(n); store.set("luminar_bb_plano", JSON.stringify(l)); }
+const bbDia = () => Math.floor((new Date(today() + "T12:00:00") - new Date(BB_PLANO.ini + "T12:00:00")) / 864e5);
+const bbPlanoAtivo = () => true;
+function bbCapsDoDia(d){ const a = Math.floor(d * BB_PLANO.caps / BB_PLANO.dias) + 1, z = Math.floor((d + 1) * BB_PLANO.caps / BB_PLANO.dias); return [a, Math.max(a, z)]; }
+function bbPlanoTexto(){
+  const d = bbDia(), lidos = bbLidos().length;
+  if (lidos >= BB_PLANO.caps) return { titulo: "Plano concluído! 🎉", sub: "Você leu o livro de Josué inteiro. Que Deus vá com você ao Campori.", ler: 1 };
+  if (d < 0) return { titulo: "Plano começa amanhã", sub: "Josué até o Campori: 24 capítulos em 16 dias, 1 ou 2 por dia.", ler: 1 };
+  if (d >= BB_PLANO.dias) { const falta = Array.from({ length: BB_PLANO.caps }, (_, i) => i + 1).find(n => !bbLidos().includes(n)); return { titulo: "Reta final", sub: `Faltam ${BB_PLANO.caps - lidos} capítulos. Continue em Josué ${falta}.`, ler: falta }; }
+  const [a, z] = bbCapsDoDia(d);
+  return { titulo: `Hoje: Josué ${a}${z > a ? "–" + z : ""}`, sub: `Dia ${d + 1} de ${BB_PLANO.dias} · ${lidos} de ${BB_PLANO.caps} capítulos lidos`, ler: a, hoje: [a, z] };
+}
+function bbPlanoRender(){
+  const t = bbPlanoTexto(), lidos = new Set(bbLidos());
+  $("bbPlan").innerHTML = `<h2>Plano: Josué até o Campori</h2><p><b>${esc(t.titulo)}</b> · ${esc(t.sub)}</p><div class="bb-chips">${Array.from({ length: BB_PLANO.caps }, (_, i) => i + 1).map(n => `<button type="button" data-pc="${n}" class="${lidos.has(n) ? "lido" : ""}${t.hoje && n >= t.hoje[0] && n <= t.hoje[1] ? " hoje" : ""}" aria-label="Josué ${n}${lidos.has(n) ? ", lido" : ""}">${n}</button>`).join("")}</div><button type="button" class="btn" data-pler="${t.ler}">Ler Josué ${t.ler}</button>`;
+  const ip = $("iPlano"); if (ip) ip.textContent = `${t.titulo} · plano de leitura ›`;
+}
+$("bbPlan").addEventListener("click", async e => {
+  const c = e.target.closest("[data-pc], [data-pler]"); if (!c) return;
+  const n = +(c.dataset.pc || c.dataset.pler);
+  try { await bbCarregar(); } catch (err) { return; }
+  bbPos = { b: BB.livros.findIndex(x => x[0] === "JOS"), c: n - 1 }; bbRender();
+  $("bbTxt").scrollIntoView({ behavior: "smooth", block: "start" });
+});
+$("iVerso").addEventListener("click", e => { if (e.target.closest("#iPlano")) { go("biblia"); return; } bbAbrir(5, 0, 9); });
+// deixa a Bíblia guardada no celular logo depois de entrar (sem atrapalhar o resto)
+function bbPreparar(){ const f = () => fetch(BB_ARQ).catch(() => {}); ("requestIdleCallback" in window) ? requestIdleCallback(f, { timeout: 8000 }) : setTimeout(f, 5000); }
+
+/* referências bíblicas nas respostas da Lactea viram links */
+const BB_NOMES = "Gênesis|Genesis|Êxodo|Exodo|Levítico|Levitico|Números|Numeros|Deuteronômio|Deuteronomio|Josué|Josue|Juízes|Juizes|Rute|[1-2] ?Samuel|[1-2] ?Reis|[1-2] ?Crônicas|[1-2] ?Cronicas|Esdras|Neemias|Ester|Jó|Salmos?|Provérbios|Proverbios|Eclesiastes|Cânticos|Canticos|Cantares|Isaías|Isaias|Jeremias|Lamentações|Lamentacoes|Ezequiel|Daniel|Oseias|Oséias|Joel|Amós|Amos|Obadias|Jonas|Miqueias|Miquéias|Naum|Habacuque|Sofonias|Ageu|Zacarias|Malaquias|Mateus|Marcos|Lucas|João|Joao|Atos|Romanos|[1-2] ?Coríntios|[1-2] ?Corintios|Gálatas|Galatas|Efésios|Efesios|Filipenses|Colossenses|[1-2] ?Tessalonicenses|[1-2] ?Timóteo|[1-2] ?Timoteo|Tito|Filemom|Hebreus|Tiago|[1-2] ?Pedro|[1-3] ?João|Judas|Apocalipse";
+const BB_RE = new RegExp(`\\b(${BB_NOMES}) (\\d{1,3})(?::(\\d{1,3})(?:[-–]\\d{1,3})?)?`, "g");
+function bbLinkar(html){ return html.replace(BB_RE, (m, livro, c, v) => `<a class="bbref" data-bbref="${esc(livro)}|${c}|${v || 0}">${m}</a>`); }
+$("lxBody").addEventListener("click", async e => {
+  const a = e.target.closest("[data-bbref]"); if (!a) return;
+  e.preventDefault();
+  try { await bbCarregar(); } catch (err) { toast("A Bíblia ainda não está guardada neste celular.", true); return; }
+  const [livro, c, v] = a.dataset.bbref.split("|"); const b = bbAcharLivro(livro); if (b < 0) return;
+  $("lx").hidden = true; document.body.style.overflow = "";
+  bbAbrir(b, Math.min(+c, bbLivro(b)[3].length) - 1, +v);
+});
+
 /* ---------- início ---------- */
 function boot(){
-  iniciado = true; filaUI(); setTimeout(() => filaEnviar(), 2000); const h = location.hash.slice(1), v = TITLES[h] && pode(h) ? h : "inicio";
+  iniciado = true; filaUI(); setTimeout(() => filaEnviar(), 2000); bbPreparar(); bbPlanoRender(); const h = location.hash.slice(1), v = TITLES[h] && pode(h) ? h : "inicio";
   if (!ehAba(v)) { history.replaceState({ v: "inicio" }, "", "#inicio"); view = "inicio"; pilha = []; }
   go(v);
 }
