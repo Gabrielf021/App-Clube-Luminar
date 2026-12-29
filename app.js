@@ -21,7 +21,7 @@ async function tkSW(t){ try { const c = await caches.open("luminar-auth"); const
 
 class ApiError extends Error { constructor(m, code){ super(m); this.code = code; } }
 /* cache local: cada aba aparece na hora com os últimos dados e depois se atualiza */
-const CACHE_ACOES = ["documentos", "onibus", "mapa", "inicio", "pagamentos", "painel", "camisetas", "barracas", "provas", "membros", "unidade", "evento", "cozinha", "checklist", "avisos"];
+const CACHE_ACOES = ["pendentes", "documentos", "onibus", "mapa", "inicio", "pagamentos", "painel", "camisetas", "barracas", "provas", "membros", "unidade", "evento", "cozinha", "checklist", "avisos"];
 let modoCache = false, avisouOffline = false;
 const cacheLer = a => { try { const v = localStorage.getItem("luminar_c_" + a); return v ? JSON.parse(v) : null; } catch (e) { return null; } };
 const cacheGravar = (a, j) => { try { localStorage.setItem("luminar_c_" + a, JSON.stringify(j)); } catch (e) {} };
@@ -360,6 +360,8 @@ async function loadPainel(){
   const best = ms.reduce((a,b) => b.v > a.v ? b : a, { v: 0 });
   $("pBest").textContent = best.v ? `Melhor mês: ${best.m}, com ${brl(best.v)}.` : "";
   owe = j.semPagamento || []; drawOwe();
+  pAbaIr(pAba);
+  if (pAba !== "pend") api("pendentes").then(d => { pdDados = d; $("pPendN").textContent = (d.pessoas || []).length ? `(${d.pessoas.length})` : ""; }).catch(() => {});
 }
 function drawOwe(){
   const L = oweAll ? owe : owe.slice(0, 8);
@@ -2093,7 +2095,8 @@ const MI = Object.assign({}, ICON, {
   plano: '<path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H19v17H7.5A2.5 2.5 0 0 0 5 21.5z"/><path d="M9 9l2 2 4-4"/>',
   lactea: '<ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-25 12 12)"/><circle cx="12" cy="12" r="2"/>',
   presenca: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5 1.6 0 3 .5 4.1 1.4"/><path d="M15 17l2 2 4-4"/>',
-  busca: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>'
+  busca: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+  pendentes: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/><path d="M8.5 16.5h.01"/>'
 });
 const MN_COR = { campori: "#FFFFFF", pessoas: "#6CB8FF", fe: "#B9A3FF", gestao: "#5ED3A8" };
 const MN_ITENS = [
@@ -2115,12 +2118,13 @@ const MN_ITENS = [
   { k: "plano", nome: "Plano", cat: "fe", pal: "leitura josué plano diário" },
   { k: "lactea", nome: "Lactea", cat: "fe", pal: "ia inteligência artificial perguntar ajuda" },
   { k: "lancar", nome: "Lançamentos", cat: "gestao", pal: "pagamento pix lançar dinheiro parcela" },
-  { k: "painel", nome: "Financeiro", cat: "gestao", pal: "painel arrecadação meta pagamentos devedores" },
+  { k: "pendentes", nome: "Pendentes", cat: "gestao", pal: "pendentes devedores cobrança quem deve falta pagar lembrete" },
+  { k: "painel", nome: "Financeiro", cat: "gestao", pal: "painel arrecadação meta pagamentos devedores balancete" },
   { k: "camisetas", nome: "Camisetas", cat: "gestao", pal: "camiseta tamanho uniforme" },
   { k: "panorama", nome: "Panorama", cat: "gestao", pal: "dashboard resumo geral indicadores prontidão" }
 ];
 const MN_CATS = [["campori", "Campori"], ["pessoas", "Pessoas"], ["fe", "Fé"], ["gestao", "Gestão"]];
-const MN_AT = { "Direção": ["panorama", "lancar", "unidade", "biblia"], "Diretoria": ["unidade", "biblia", "checklist", "evento"], "Apoio": ["cozinha", "biblia", "checklist", "evento"] };
+const MN_AT = { "Direção": ["panorama", "lancar", "pendentes", "unidade"], "Diretoria": ["unidade", "biblia", "checklist", "evento"], "Apoio": ["cozinha", "biblia", "checklist", "evento"] };
 const MN_ACOES = [
   { t: "Marcar lugar no ônibus", sub: "Ação rápida · só a direção", k: "onibus", ir: "onibus", pal: "onibus ônibus lugar assento marcar", dir: 1 },
   { t: "Procurar pessoa no ônibus", sub: "Ação rápida · ex.: Ana", k: "busca", ir: "onibusBusca", pal: "onibus ônibus procurar pessoa onde senta" },
@@ -2130,7 +2134,7 @@ const MN_ACOES = [
   { t: "Pedir ajuda (SOS)", sub: "Avisa a direção na hora", k: "avisos", ir: "sos", pal: "sos ajuda emergência socorro perdido" },
   { t: "Marcar autorização ou ficha", sub: "Documentos obrigatórios", k: "docs", ir: "docs", pal: "autorização ficha saúde documento", dir: 1 }
 ];
-const mnPode = it => it.k === "plano" || it.k === "lactea" ? true : it.k === "cracha" ? !ehDirecao() && pode("cracha") : it.k === "crachas" ? ehDirecao() : pode(it.k);
+const mnPode = it => it.k === "pendentes" ? pode("painel") : it.k === "plano" || it.k === "lactea" ? true : it.k === "cracha" ? !ehDirecao() && pode("cracha") : it.k === "crachas" ? ehDirecao() : pode(it.k);
 const mnNome = it => !ehDirecao() && it.nomeEq ? it.nomeEq : it.nome;
 function mnMeta(k){
   try {
@@ -2140,6 +2144,7 @@ function mnMeta(k){
     if (k === "barracas") { const b = (cacheLer("inicio") || {}).barracas; return b ? `${b.semBarraca} sem` : ""; }
     if (k === "checklist") { const mo = mochila(); return mo.t ? `${mo.n} de ${mo.t}` : ""; }
     if (k === "lactea") return "IA";
+    if (k === "pendentes") { const d = cacheLer("pendentes"); return d && d.pessoas ? `${d.pessoas.length} pessoas` : ""; }
     if (k === "panorama") return "geral";
     if (k === "docs") { const d = (cacheLer("documentos") || {}).docs; if (!d) return ""; const n = d.filter(x => docPend(x)).length; return n ? `${n} pend.` : "em dia"; }
     if (k === "unidade" && ehDirecao()) { const u = cacheLer("unidade"); const r = u && u.resumoChamada; if (!r) return ""; const f = r.filter(x => x.presentes != null); return f.length ? `${f.reduce((a, x) => a + x.presentes, 0)}/${f.reduce((a, x) => a + x.total, 0)}` : ""; }
@@ -2184,6 +2189,7 @@ function mnBuscar(){
 }
 function mnAbrir(k){
   if (k === "lactea") { lxOpen(); return; }
+  if (k === "pendentes") { pAba = "pend"; if (view === "painel") pAbaIr("pend"); else { go("painel"); setTimeout(() => { if (view === "painel") pAbaIr("pend"); }, 60); } return; }
   if (k === "plano") { const t = bbPlanoTexto(); bbCarregar().then(() => { const b = BB.livros.findIndex(x => x[0] === "JOS"); bbAbrir(b, (t.ler || 1) - 1, 0); }).catch(() => go("biblia")); return; }
   go(k);
 }
@@ -2502,6 +2508,77 @@ $("v-docs").addEventListener("click", async e => {
   const campo = b.dataset.doc, valor = !x[campo]; x[campo] = valor; dcDesenhar();
   try { const j = await api("documento", { nome: x.nome, campo, valor }, true); if (j.docs) { dcs = j.docs; PN.documentos = j; cacheGravar("documentos", j); dcDesenhar(); } toast(`${primeiro(x.nome)}: ${campo === "ficha" ? "ficha de saúde" : "autorização"} ${valor ? "entregue" : "pendente"}.`); }
   catch (err) { if (err.code === "fila") { toast(err.message); return; } x[campo] = !valor; dcDesenhar(); toast(err.message, true); }
+});
+
+/* ---------- PENDENTES (financeiro): quem começou a pagar e não terminou, e quem não pagou nada ---------- */
+let pAba = "resumo", pdDados = null, pdF = "todos", pdQ = "", pdAberto = "";
+const pdComecou = x => /andamento|iniciou/i.test(x.status);
+function pAbaIr(a){
+  pAba = a;
+  document.querySelectorAll("[data-pab]").forEach(b => { if (b.getAttribute("role") === "tab") b.setAttribute("aria-selected", String(b.dataset.pab === a)); });
+  $("pResumo").hidden = a !== "resumo"; $("pPend").hidden = a !== "pend";
+  if (a === "pend") pdCarregar();
+}
+async function pdCarregar(forcar){
+  const c = cacheLer("pendentes");
+  if (c && !pdDados) { pdDados = c; pdDesenhar(); }
+  if (!pdDados) $("pPend").innerHTML = '<div class="pn-skel"></div><div class="pn-skel"></div>';
+  try { pdDados = await api("pendentes"); pdDesenhar(); }
+  catch (e) { if (!pdDados) $("pPend").innerHTML = `<p class="pn-ok">Não deu para carregar os pendentes agora. ${esc(e.message || "")}</p>`; }
+}
+function pdDesenhar(){
+  const j = pdDados || {}, P = j.pessoas || [];
+  $("pPendN").textContent = P.length ? `(${P.length})` : "";
+  const com = P.filter(pdComecou), nada = P.filter(x => !pdComecou(x));
+  const faltaTot = P.reduce((a, x) => a + num(x.falta), 0);
+  const q = normTxt(pdQ).trim();
+  let L = pdF === "comecou" ? com : pdF === "nada" ? nada : P;
+  if (q) L = L.filter(x => normTxt(`${x.nome} ${x.unidade} ${x.responsavel} ${x.categoria}`).includes(q));
+  L = L.slice().sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  const foco = document.activeElement && document.activeElement.id === "pdQ";
+  const item = x => {
+    const pago = num(x.pago), meta = num(x.meta) || (pago + num(x.falta)), p = meta ? Math.min(100, pago / meta * 100) : 0, ini = pdComecou(x);
+    const aberto = pdAberto === x.nome;
+    return `<li class="pd-it"><button type="button" class="pd-row" data-pdx="${esc(x.nome)}" aria-expanded="${aberto}" style="all:unset;display:flex;align-items:center;gap:12px;width:100%;cursor:pointer">
+      <span class="av" style="background:${ini ? "rgba(255,176,32,.22);color:#ffb020" : "rgba(229,72,77,.22);color:#ff8a80"}">${esc(iniciais(x.nome).toUpperCase())}</span>
+      <span class="t"><b>${esc(titulo(x.nome))}</b><small>${esc([x.categoria, x.unidade].filter(Boolean).join(" · "))}${x.responsavel ? `<br>Resp.: ${esc(x.responsavel)}` : ""}</small></span>
+      <span class="fal"><strong>${brl(num(x.falta))}</strong><span>${ini ? "pagou " + brl(pago) : "nada pago"}</span></span></button>
+      ${ini ? `<div class="pd-tr" aria-hidden="true"><i style="width:${p.toFixed(1)}%"></i></div>` : ""}
+      ${aberto ? `<div class="pd-acts"><button type="button" class="a1" data-pdl="${esc(x.nome)}">Lançar pagamento</button><button type="button" class="a2" data-pdc="${esc(x.nome)}">Mandar lembrete</button></div>` : ""}</li>`;
+  };
+  $("pPend").innerHTML = `<section class="pn-card"><div class="pd-top"><div><div class="pn-lbl">Falta receber dos pendentes</div><div class="pn-val" style="color:#F5C518">${brl(faltaTot)}</div></div><button type="button" class="pn-pill ok" id="pdCopiar" style="border:0;cursor:pointer;padding:9px 12px">Copiar lista</button></div>
+      <div class="pn-sub" style="margin-top:6px">${P.length} pessoas: ${com.length} ${com.length === 1 ? "começou e não terminou" : "começaram e não terminaram"}, ${nada.length} ${nada.length === 1 ? "não pagou" : "não pagaram"} nada.</div></section>
+    <div class="pd-chips" role="group" aria-label="Filtro">${[["todos", "Todos", P.length], ["comecou", "Começaram", com.length], ["nada", "Não pagaram", nada.length]].map(([k, t, n]) => `<button type="button" data-pdf="${k}" aria-pressed="${pdF === k}">${t} (${n})</button>`).join("")}</div>
+    <label class="pn-dsearch"><span class="sr">Procurar</span><span style="color:#F5C518;display:flex">${SVGI(MI.busca, 18)}</span><input id="pdQ" type="search" placeholder="Procurar nome ou responsável" value="${esc(pdQ)}" autocomplete="off"></label>
+    <section class="pn-card" style="padding:6px 16px"><ul class="pn-lst" style="display:block">${L.length ? L.map(item).join("") : `<li class="pd-it"><span class="t"><b>${P.length ? "Ninguém encontrado" : "Ninguém pendente 🎉"}</b></span></li>`}</ul></section>
+    <p class="pn-nota">Toque num nome para lançar um pagamento ou mandar um lembrete.${(j.isentos || []).length ? ` Isentos (fora da conta): ${j.isentos.map(titulo).map(esc).join(", ")}.` : ""}</p>`;
+  if (foco) { const i = $("pdQ"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+}
+const titulo = n => String(n || "").toLowerCase().replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase()).replace(/\b(Da|De|Do|Das|Dos|E)\b/g, w => w.toLowerCase());
+async function pdCompartilhar(texto){
+  try { if (navigator.share) { await navigator.share({ text: texto }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+  try { await navigator.clipboard.writeText(texto); toast("Copiado. É só colar no WhatsApp."); }
+  catch (e) { toast("Não deu para copiar neste aparelho.", true); }
+}
+function pdTextoLista(){
+  const P = ((pdDados || {}).pessoas || []).slice().sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  const hoje = new Date().toLocaleDateString("pt-BR");
+  const linha = x => `• ${titulo(x.nome)}: falta ${brl(num(x.falta))}`;
+  const com = P.filter(pdComecou), nada = P.filter(x => !pdComecou(x));
+  return `*Pendentes do Campori DSA* (${hoje})\n\n*Começaram e não terminaram (${com.length})*\n${com.map(linha).join("\n")}\n\n*Ainda não pagaram (${nada.length})*\n${nada.map(linha).join("\n")}\n\nTotal a receber: ${brl(P.reduce((a, x) => a + num(x.falta), 0))}`;
+}
+function pdTextoLembrete(x){
+  const ini = pdComecou(x), nome = titulo(x.nome).split(" ")[0];
+  return `Olá! Tudo bem? 😊 Passando para lembrar do *Campori DSA*: ${ini ? `já recebemos ${brl(num(x.pago))} e falta *${brl(num(x.falta))}*` : `o valor é *${brl(num(x.meta) || num(x.falta))}*`} referente a ${nome}. Se precisar combinar uma forma de pagamento, é só falar com a gente. Obrigado! 🙏\nClube de Desbravadores Luminar`;
+}
+document.querySelectorAll("[data-pab]").forEach(b => b.addEventListener("click", () => { pAbaIr(b.dataset.pab); window.scrollTo(0, 0); }));
+$("pPend").addEventListener("input", e => { if (e.target.id === "pdQ") { pdQ = e.target.value; pdDesenhar(); } });
+$("pPend").addEventListener("click", e => {
+  const f = e.target.closest("[data-pdf]"); if (f) { pdF = f.dataset.pdf; pdDesenhar(); return; }
+  if (e.target.closest("#pdCopiar")) { pdCompartilhar(pdTextoLista()); return; }
+  const l = e.target.closest("[data-pdl]"); if (l) { const n = l.dataset.pdl; endEdit(); picked = [n]; renderChips(); go("lancar"); setTimeout(() => $("lValor").focus(), 450); return; }
+  const c = e.target.closest("[data-pdc]"); if (c) { const x = ((pdDados || {}).pessoas || []).find(p => p.nome === c.dataset.pdc); if (x) pdCompartilhar(pdTextoLembrete(x)); return; }
+  const r = e.target.closest("[data-pdx]"); if (r) { pdAberto = pdAberto === r.dataset.pdx ? "" : r.dataset.pdx; pdDesenhar(); }
 });
 
 /* ---------- início ---------- */

@@ -299,6 +299,9 @@ fieldset.f{border:0;margin:0 0 14px;padding:0}
 .owe b{white-space:nowrap}
 </style>
 <section id="v-painel" class="view" hidden>
+  <div class="pn-tabs" role="tablist" aria-label="Financeiro" style="margin-bottom:14px"><button type="button" role="tab" data-pab="resumo" aria-selected="true">Resumo</button><button type="button" role="tab" data-pab="pend" aria-selected="false">Pendentes <span id="pPendN"></span></button></div>
+  <div id="pPend" class="pn" hidden></div>
+  <div id="pResumo">
   <div class="card hero">
     <small>Já arrecadado</small>
     <div class="big" id="pPago">–</div>
@@ -314,7 +317,8 @@ fieldset.f{border:0;margin:0 0 14px;padding:0}
   <div class="card"><h2>Diretoria x Desbravadores</h2><div class="cmp" id="pCmp"></div></div>
   <div class="card"><h2>Situação das pessoas</h2><div class="stack" id="pStack"></div><div class="legend" id="pLeg"></div></div>
   <div class="card"><h2>Entradas por mês</h2><div class="months" id="pMonths"></div><p class="note" id="pBest"></p></div>
-  <div class="card"><h2>Quem ainda não pagou nada</h2><ul class="owe" id="pOwe"></ul><button type="button" class="linkb muted" id="pMore" hidden></button></div>
+  <div class="card"><h2>Quem ainda não pagou nada</h2><ul class="owe" id="pOwe"></ul><button type="button" class="linkb muted" id="pMore" hidden></button><button type="button" class="linkb" data-pab="pend" style="margin-top:6px">Ver todos os pendentes ›</button></div>
+  </div>
 </section>
 
 <!-- ===== CAMISETAS ===== -->
@@ -1403,6 +1407,30 @@ body.navegando .sos-fab{bottom:calc(var(--safe-b) + 128px)}
 .pn-dsearch{display:flex;align-items:center;gap:10px;background:#13214f;border:1px solid rgba(255,255,255,.12);border-radius:99px;padding:0 16px;height:46px}
 .pn-dsearch input{flex:1;border:0;outline:none;background:transparent;color:#fff;font:500 16px Inter,sans-serif;min-width:0}
 .pn-dsearch input::placeholder{color:#aeb8d4}
+.pd-top{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.pd-chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.pd-chips::-webkit-scrollbar{display:none}
+.pd-chips button{flex:none;border:1px solid rgba(255,255,255,.14);background:#13214f;color:#fff;border-radius:99px;padding:10px 14px;font:700 13px Inter,sans-serif;cursor:pointer;min-height:44px}
+.pd-chips button[aria-pressed=true]{background:#F5C518;color:#0B1638;border-color:#F5C518}
+.pn-lst li.pd-it{display:block;padding:12px 0;border-top:1px solid rgba(255,255,255,.07)}
+.pd-row:focus-visible{outline:2px solid #F5C518;outline-offset:4px;border-radius:12px}
+.pn-lst li.pd-it:first-child{border-top:0}
+.pd-row{display:flex;align-items:center;gap:12px}
+.pd-row .av{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font:800 13px Montserrat,sans-serif;flex:none}
+.pd-row .t{flex:1;min-width:0}
+.pd-row b{display:block;font:700 15px Inter,sans-serif;overflow-wrap:anywhere}
+.pd-row small{display:block;font:500 12px Inter,sans-serif;color:#aeb8d4}
+.pd-row .fal{text-align:right;flex:none}
+.pd-row .fal strong{display:block;font:800 16px Montserrat,sans-serif;color:#F5C518}
+.pd-row .fal span{font:500 11px Inter,sans-serif;color:#aeb8d4}
+.pd-tr{height:6px;border-radius:99px;background:rgba(255,255,255,.10);margin:10px 0 0 54px;overflow:hidden}
+.pd-tr i{display:block;height:100%;border-radius:99px;background:#5ED3A8}
+.pd-acts{display:flex;gap:8px;margin:10px 0 0 54px}
+.pd-acts button{border:0;border-radius:99px;padding:9px 14px;font:700 13px Inter,sans-serif;cursor:pointer;min-height:40px}
+.pd-acts .a1{background:#fff;color:#0B1638}
+.pd-acts .a2{background:rgba(255,255,255,.10);color:#fff}
+.pd-grp{font:800 11px Inter,sans-serif;letter-spacing:.12em;color:#aeb8d4;margin:4px 2px 0}
+
 </style>
 <section id="v-panorama" class="view" hidden><div class="pn" id="pn"><div class="pn-skel"></div><div class="pn-skel"></div></div></section>
 <section id="v-pndet" class="view" hidden><div class="pn" id="pnDet"></div></section>
@@ -1476,6 +1504,6 @@ body.navegando .sos-fab{bottom:calc(var(--safe-b) + 128px)}
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn" hidden>Desfazer</button></div>
 
 <script src="config.js"></script>
-<script src="app.js?v=31"></script>
+<script src="app.js?v=32"></script>
 </body>
 </html>
